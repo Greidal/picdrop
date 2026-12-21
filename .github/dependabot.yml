@@ -23,6 +23,10 @@ updates:
     commit-message:
       prefix: fix
       include: scope
+    ignore:
+      # New PHP minor versions are adopted deliberately; otherwise they hide the patch releases.
+      - dependency-name: php
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker-compose
     directory: /
