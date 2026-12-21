@@ -1,0 +1,44 @@
+name: Security scan
+
+# Taint analysis of the PHP code (CodeQL has no PHP support). Findings show up under "Code scanning".
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  psalm:
+    name: Psalm taint analysis
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: gd, exif, mysqli, zip, mbstring, fileinfo
+          tools: composer:v2
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Run Psalm
+        run: composer security -- --no-progress --report=psalm.sarif --report-show-info=false
+
+      - name: Upload results to code scanning
+        if: ${{ !cancelled() && hashFiles('psalm.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: psalm.sarif
+          category: psalm

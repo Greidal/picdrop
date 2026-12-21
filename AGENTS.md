@@ -38,13 +38,16 @@ composer install          # PHP dependencies incl. dev tools
 composer lint             # php -l
 composer analyse          # PHPStan (level 5) – must stay at 0 errors
 composer test             # PHPUnit
+composer security         # Psalm taint analysis – new findings fail; see psalm.xml for the baseline
 docker build -t picdrop:e2e .
 cd tests/e2e && npm ci && npx playwright install chromium webkit
 npm run stack:up          # production compose + Mailpit → http://localhost:18080 (mail UI :18025)
 npm test                  # Playwright; npm run stack:down afterwards
 ```
 
-All of these run in CI (`.github/workflows/ci.yml`); a PR can only be merged when they pass.
+All of these run in CI (`.github/workflows/ci.yml`, Psalm in `security.yml`); a PR can only be merged
+when the `ci.yml` checks pass. Don't add a finding to `psalm-baseline.xml` without having verified that
+it is a false positive.
 
 ## Security rules (non-negotiable)
 

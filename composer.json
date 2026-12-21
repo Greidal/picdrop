@@ -14,7 +14,8 @@
     },
     "require-dev": {
         "phpstan/phpstan": "^2.2",
-        "phpunit/phpunit": "^13.3"
+        "phpunit/phpunit": "^13.3",
+        "vimeo/psalm": "^7.46"
     },
     "config": {
         "optimize-autoloader": true,
@@ -23,6 +24,7 @@
     "scripts": {
         "lint": "find src db -name '*.php' -not -path 'src/libs/*' -print0 | xargs -0 -n1 php -l",
         "analyse": "phpstan analyse --memory-limit=1G",
+        "security": "psalm --taint-analysis --no-cache",
         "migrate": "php src/lib/migrate.php",
         "test": "phpunit"
     }

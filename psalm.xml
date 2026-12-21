@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!-- Security scan only (taint analysis): type errors are PHPStan's job.
+     psalm-baseline.xml holds reviewed false positives: Psalm doesn't know that isValidUuid(),
+     checkEventAccess() and basename() make their input safe. -->
+<psalm
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns="https://getpsalm.org/schema/config"
+    xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
+    errorLevel="8"
+    findUnusedCode="false"
+    findUnusedBaselineEntry="false"
+    errorBaseline="psalm-baseline.xml"
+    allFunctionsGlobal="true"
+    allConstantsGlobal="true"
+>
+    <projectFiles>
+        <directory name="src" />
+        <directory name="db/migrations" />
+        <ignoreFiles>
+            <directory name="src/libs" allowMissingFiles="true" />
+            <directory name="vendor" />
+        </ignoreFiles>
+    </projectFiles>
+</psalm>

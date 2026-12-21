@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<files psalm-version="7.46.0@69850554cd4efebc0a06623f867636578b9e2982">
+  <file src="src/download_zip.php">
+    <TaintedHeader>
+      <code><![CDATA[header('Content-Disposition: attachment; filename="' . $zipName . '"')]]></code>
+    </TaintedHeader>
+  </file>
+  <file src="src/drink_api.php">
+    <TaintedHtml>
+      <code><![CDATA[echo json_encode($data);]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo json_encode($data);]]></code>
+    </TaintedTextWithQuotes>
+  </file>
+  <file src="src/gallery.php">
+    <TaintedHtml>
+      <code><![CDATA[echo json_encode($uuid);]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo json_encode($jsImages, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);]]></code>
+      <code><![CDATA[echo json_encode($jsImages, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);]]></code>
+      <code><![CDATA[echo json_encode($uuid);]]></code>
+    </TaintedTextWithQuotes>
+  </file>
+  <file src="src/get_images.php">
+    <TaintedHtml>
+      <code><![CDATA[echo json_encode($images);]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo json_encode($images);]]></code>
+    </TaintedTextWithQuotes>
+  </file>
+  <file src="src/get_leaderboard_data.php">
+    <TaintedHtml>
+      <code><![CDATA[echo json_encode([
+    'users' => $users,
+    'teams' => array_map(static fn ($t) => ['avg_bac' => $withBac ? $t['avg_bac'] : null] + $t, $board['teams']),
+    'drinks' => $drinks
+]);]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo json_encode([
+    'users' => $users,
+    'teams' => array_map(static fn ($t) => ['avg_bac' => $withBac ? $t['avg_bac'] : null] + $t, $board['teams']),
+    'drinks' => $drinks
+]);]]></code>
+    </TaintedTextWithQuotes>
+  </file>
+  <file src="src/image.php">
+    <TaintedFile>
+      <code><![CDATA[mime_content_type($variant)]]></code>
+      <code><![CDATA[readfile($variant)]]></code>
+    </TaintedFile>
+    <TaintedUrlComponent>
+      <code><![CDATA[mime_content_type($variant)]]></code>
+      <code><![CDATA[readfile($variant)]]></code>
+    </TaintedUrlComponent>
+  </file>
+  <file src="src/index.php">
+    <TaintedHtml>
+      <code><![CDATA[echo json_encode($eventId);]]></code>
+      <code><![CDATA[echo json_encode($eventId);]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo json_encode($eventId);]]></code>
+      <code><![CDATA[echo json_encode($eventId);]]></code>
+    </TaintedTextWithQuotes>
+  </file>
+  <file src="src/leaderboard.php">
+    <TaintedHtml>
+      <code><![CDATA[echo json_encode($eventId);]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo json_encode($eventId);]]></code>
+    </TaintedTextWithQuotes>
+  </file>
+  <file src="src/lib/guest_nav.php">
+    <TaintedHtml>
+      <code><![CDATA[echo json_encode($eventId);]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo json_encode($eventId);]]></code>
+    </TaintedTextWithQuotes>
+  </file>
+  <file src="src/lib/helpers.php">
+    <TaintedFile>
+      <code><![CDATA[chmod($targetFile, 0644)]]></code>
+      <code><![CDATA[mkdir($targetDir, 0775, true)]]></code>
+      <code><![CDATA[move_uploaded_file($file['tmp_name'], $targetFile)]]></code>
+      <code><![CDATA[rmdir($dir)]]></code>
+    </TaintedFile>
+  </file>
+  <file src="src/lib/images.php">
+    <TaintedFile>
+      <code><![CDATA[exif_read_data($source)]]></code>
+      <code><![CDATA[imagecreatefromgif($source)]]></code>
+      <code><![CDATA[imagecreatefromjpeg($source)]]></code>
+      <code><![CDATA[imagecreatefrompng($source)]]></code>
+      <code><![CDATA[imagecreatefromwebp($source)]]></code>
+      <code><![CDATA[imagewebp($image, $tmp, 80)]]></code>
+      <code><![CDATA[mkdir($dir, 0775, true)]]></code>
+      <code><![CDATA[rename($tmp, $target)]]></code>
+      <code><![CDATA[rename($tmp, $target)]]></code>
+      <code><![CDATA[unlink("$root/uploads/$eventUuid/$filename")]]></code>
+      <code><![CDATA[unlink("$root/uploads/$eventUuid/$filename")]]></code>
+      <code><![CDATA[unlink($tmp)]]></code>
+      <code><![CDATA[unlink($variant)]]></code>
+      <code><![CDATA[unlink($variant)]]></code>
+    </TaintedFile>
+    <TaintedUrlComponent>
+      <code><![CDATA[exif_read_data($source)]]></code>
+      <code><![CDATA[getimagesize($source)]]></code>
+      <code><![CDATA[imagecreatefromgif($source)]]></code>
+      <code><![CDATA[imagecreatefromjpeg($source)]]></code>
+      <code><![CDATA[imagecreatefrompng($source)]]></code>
+      <code><![CDATA[imagecreatefromwebp($source)]]></code>
+    </TaintedUrlComponent>
+  </file>
+  <file src="src/lib/mail.php">
+    <TaintedUrlScheme>
+      <code><![CDATA[$link]]></code>
+      <code><![CDATA[$link]]></code>
+      <code><![CDATA[$link]]></code>
+      <code><![CDATA[$verifyLink]]></code>
+    </TaintedUrlScheme>
+  </file>
+  <file src="src/lib/metadata.php">
+    <TaintedFile>
+      <code><![CDATA[chmod($tmp, fileperms($path) & 0777)]]></code>
+      <code><![CDATA[chmod($tmp, fileperms($path) & 0777)]]></code>
+      <code><![CDATA[file_get_contents($path)]]></code>
+      <code><![CDATA[file_get_contents($path)]]></code>
+      <code><![CDATA[file_put_contents($tmp, $contents)]]></code>
+      <code><![CDATA[file_put_contents($tmp, $contents)]]></code>
+      <code><![CDATA[rename($tmp, $path)]]></code>
+      <code><![CDATA[rename($tmp, $path)]]></code>
+      <code><![CDATA[rename($tmp, $path)]]></code>
+      <code><![CDATA[rename($tmp, $path)]]></code>
+      <code><![CDATA[unlink($tmp)]]></code>
+      <code><![CDATA[unlink($tmp)]]></code>
+      <code><![CDATA[unlink($tmp)]]></code>
+      <code><![CDATA[unlink($tmp)]]></code>
+    </TaintedFile>
+    <TaintedSSRF>
+      <code><![CDATA[file_get_contents($path)]]></code>
+    </TaintedSSRF>
+    <TaintedUrlComponent>
+      <code><![CDATA[file_get_contents($path)]]></code>
+      <code><![CDATA[file_get_contents($path)]]></code>
+    </TaintedUrlComponent>
+  </file>
+  <file src="src/lib/migrate.php">
+    <TaintedSql>
+      <code><![CDATA["CREATE DATABASE IF NOT EXISTS `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci"]]></code>
+    </TaintedSql>
+  </file>
+  <file src="src/lib/migrations.php">
+    <TaintedFile>
+      <code><![CDATA["$dir/*.php"]]></code>
+      <code><![CDATA["$dir/*.sql"]]></code>
+    </TaintedFile>
+  </file>
+  <file src="src/lib/uploads.php">
+    <TaintedFile>
+      <code><![CDATA[exif_read_data($path, 'EXIF')]]></code>
+    </TaintedFile>
+    <TaintedSSRF>
+      <code><![CDATA[exif_read_data($path, 'EXIF')]]></code>
+    </TaintedSSRF>
+  </file>
+  <file src="src/manage_event.php">
+    <TaintedFile>
+      <code><![CDATA[unlink($path)]]></code>
+    </TaintedFile>
+  </file>
+  <file src="src/qr.php">
+    <TaintedHeader>
+      <code><![CDATA[header('Content-Disposition: attachment; filename="' . $fileName . '"')]]></code>
+    </TaintedHeader>
+  </file>
+  <file src="src/reaction_api.php">
+    <TaintedHtml>
+      <code><![CDATA[echo json_encode($reactions);]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo json_encode($reactions);]]></code>
+    </TaintedTextWithQuotes>
+  </file>
+  <file src="src/slideshow.php">
+    <TaintedHtml>
+      <code><![CDATA[echo json_encode($eventId);]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo json_encode($eventId);]]></code>
+    </TaintedTextWithQuotes>
+  </file>
+  <file src="src/story.php">
+    <TaintedHtml>
+      <code><![CDATA[echo json_encode($eventName);]]></code>
+    </TaintedHtml>
+    <TaintedTextWithQuotes>
+      <code><![CDATA[echo json_encode($eventName);]]></code>
+    </TaintedTextWithQuotes>
+  </file>
+</files>
