@@ -16,8 +16,9 @@
     <projectFiles>
         <directory name="src" />
         <directory name="db/migrations" />
-        <ignoreFiles>
-            <directory name="src/libs" allowMissingFiles="true" />
+        <!-- src/libs is a local leftover that only exists on some machines. -->
+        <ignoreFiles allowMissingFiles="true">
+            <directory name="src/libs" />
             <directory name="vendor" />
         </ignoreFiles>
     </projectFiles>
