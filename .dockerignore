@@ -8,6 +8,7 @@
 *.md
 docker-compose*.yml
 phpstan.neon*
+psalm*.xml
 vendor
 src/vendor
 src/libs
