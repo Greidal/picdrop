@@ -55,6 +55,10 @@ COPY --from=vendor /app/vendor /var/www/vendor
 COPY db/migrations /var/www/db/migrations
 COPY src/ /var/www/html/
 
+# Release version for the update check; set by the release workflow, "dev" for other builds.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+
 RUN mkdir -p /var/www/html/uploads \
     && chown www-data:www-data /var/www/html/uploads \
     && chmod 0750 /var/www/html/uploads

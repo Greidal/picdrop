@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/lib/auth.php';
+require_once __DIR__ . '/lib/update.php';
 
 requireLogin();
 
@@ -97,6 +98,8 @@ if (!$isAdmin) {
     unset($sections['others']);
 }
 
+$update = $isAdmin ? availableUpdate($conn) : null;
+
 $pageTitle = "Dashboard";
 require __DIR__ . '/lib/header.php';
 ?>
@@ -118,6 +121,17 @@ require __DIR__ . '/lib/header.php';
         border-radius: 4px;
         font-size: 0.75rem;
         margin-left: 8px;
+    }
+
+    .update-note {
+        border: 1px solid var(--primary);
+        border-radius: 12px;
+        padding: 12px 16px;
+        margin-bottom: 20px;
+    }
+
+    .update-note a {
+        text-decoration: underline;
     }
 
     .create-form {
@@ -271,6 +285,14 @@ require __DIR__ . '/lib/header.php';
     </div>
 
     <?php echo renderMessage($msg, $msgClass); ?>
+
+    <?php if ($update): ?>
+        <div class="update-note">
+            🚀 <strong>Version <?php echo e($update['version']); ?> ist verfügbar</strong> (installiert: <?php echo e(APP_VERSION); ?>).
+            <a href="<?php echo e($update['url']); ?>" target="_blank" rel="noopener">Release Notes</a> ·
+            <a href="https://github.com/Greidal/picdrop/blob/main/UPGRADING.md" target="_blank" rel="noopener">Update-Hinweise</a>
+        </div>
+    <?php endif; ?>
 
     <form method="post" class="create-form">
         <?php echo csrfField(); ?>

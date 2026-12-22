@@ -43,6 +43,10 @@ services:
       PAGE_TITLE: ${PAGE_TITLE:-Kamerarsch}
       REGISTRATION_CODE: ${REGISTRATION_CODE:-}
       TZ: ${TZ:-Europe/Berlin}
+      # Update check (see README)
+      UPDATE_CHECK: ${UPDATE_CHECK:-true}
+      UPDATE_CHECK_URL: ${UPDATE_CHECK_URL:-}
+      UPDATE_NOTIFY_EMAIL: ${UPDATE_NOTIFY_EMAIL:-}
       # Bootstrap Admin User (all required for admin creation)
       ADMIN_USERNAME: ${ADMIN_USERNAME}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
