@@ -96,6 +96,9 @@ jobs:
           # SBOM and SLSA provenance are attached to the image as attestations
           sbom: true
           provenance: mode=max
+          # lets the app know which release it is (update check)
+          build-args: |
+            APP_VERSION=${{ needs.release.outputs.new_release_published == 'true' && format('v{0}', needs.release.outputs.new_release_version) || 'dev' }}
           cache-from: type=gha,scope=build-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=build-${{ matrix.arch }}
 
