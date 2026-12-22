@@ -24,7 +24,8 @@ services:
     image: ${PICDROP_IMAGE:-picdrop:e2e}
     entrypoint: ["php", "-S", "0.0.0.0:8000", "-t", "/var/www/fixtures"]
     volumes:
-      - ./fixtures/release:/var/www/fixtures:ro
+      # relative to the project directory, i.e. that of the first compose file
+      - ./tests/e2e/fixtures/release:/var/www/fixtures:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8000/latest.json"]
       interval: 2s

@@ -105,8 +105,7 @@ test.describe('dashboard', () => {
   });
 
   test('admins are told about a new release, others are not', async ({ page, browser, request }) => {
-    // the check runs when the container starts
-    await login(page, admin.email, admin.password);
+    // the check runs when the container starts, so it may still be on its way
     await expect(async () => {
       await page.reload();
       await expect(page.locator('.update-note')).toContainText('Version v999.0.0 ist verfügbar', { timeout: 1000 });
