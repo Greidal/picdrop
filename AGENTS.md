@@ -24,6 +24,7 @@ organizers manage events, see a live slideshow, a drinks leaderboard and a galle
 | `src/lib/helpers.php` | `e()`, CSRF, UUIDs, upload validation, `appBaseUrl()` |
 | `src/lib/images.php` / `metadata.php` | Thumbnail/display variants, GPS removal |
 | `src/lib/drinks.php` | Drink mode: check-ins, BAC estimate, badges, teams, rankings |
+| `src/lib/update.php` | Daily update check against GitHub releases (`update_check.php` is its CLI entry) |
 | `src/lib/account.php` / `mail.php` | Verification + password reset tokens, e-mails |
 | `src/lib/config.php` | All configuration, read from environment variables |
 | `db/migrations/` | Versioned schema migrations `NNNN_name.sql` / `.php` |

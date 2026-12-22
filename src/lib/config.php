@@ -19,6 +19,14 @@ define('APP_URL', rtrim(getenv('APP_URL') ?: '', '/'));
 
 define('PAGE_TITLE', getenv('PAGE_TITLE') ?: 'Kamerarsch');
 
+// Release the image was built from (set by the release workflow); "dev" for other builds.
+define('APP_VERSION', getenv('APP_VERSION') ?: 'dev');
+// Daily look for a newer release on GitHub, shown to admins and mailed to them.
+define('UPDATE_CHECK', !in_array(strtolower((string) getenv('UPDATE_CHECK')), ['false', '0', 'off', 'no'], true));
+define('UPDATE_CHECK_URL', getenv('UPDATE_CHECK_URL') ?: 'https://api.github.com/repos/Greidal/picdrop/releases/latest');
+// Empty = all admins with an address, "off" = no mails, otherwise a comma separated list.
+define('UPDATE_NOTIFY_EMAIL', trim((string) getenv('UPDATE_NOTIFY_EMAIL')));
+
 define('INVITE_TTL_DAYS', 14);
 define('LOGIN_MAX_ATTEMPTS', 5);
 define('LOGIN_LOCK_MINUTES', 15);

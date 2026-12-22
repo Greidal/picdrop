@@ -10,9 +10,26 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_SECURE: none
+      # Pretend to run an old release and ask the fake release API below.
+      APP_VERSION: v0.0.1
+      UPDATE_CHECK_URL: http://releases:8000/latest.json
     depends_on:
       mailpit:
-        condition: service_started
+        condition: service_healthy
+      releases:
+        condition: service_healthy
+
+  # Stands in for the GitHub release API.
+  releases:
+    image: ${PICDROP_IMAGE:-picdrop:e2e}
+    entrypoint: ["php", "-S", "0.0.0.0:8000", "-t", "/var/www/fixtures"]
+    volumes:
+      - ./fixtures/release:/var/www/fixtures:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8000/latest.json"]
+      interval: 2s
+      retries: 15
+    networks: [backend]
 
   # Catches all outgoing mail; the tests read it via Mailpit's HTTP API.
   mailpit:

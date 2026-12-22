@@ -103,4 +103,19 @@ test.describe('dashboard', () => {
     }
     await expect(r.getByRole('link', { name: 'ZIP-Download' })).toHaveAttribute('href', `download_zip.php?event=${uuid}&export_db=1`);
   });
+
+  test('admins are told about a new release, others are not', async ({ page, browser, request }) => {
+    // the check runs when the container starts
+    await login(page, admin.email, admin.password);
+    await expect(async () => {
+      await page.reload();
+      await expect(page.locator('.update-note')).toContainText('Version v999.0.0 ist verfügbar', { timeout: 1000 });
+    }).toPass();
+    expect(await waitForMail(request, admin.email, /Update verfügbar: PicDrop v999\.0\.0/)).toContain('releases/tag/v999.0.0');
+
+    const other = await secondUser(browser, request);
+    await expect(other.page.locator('.create-form')).toBeVisible();
+    await expect(other.page.locator('.update-note')).toHaveCount(0);
+    await other.context.close();
+  });
 });

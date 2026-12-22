@@ -78,6 +78,14 @@ A web-based photo gallery and event management system built with PHP and MySQL/M
 | `SMTP_*` | Mail server settings (see `example.env`). `SMTP_SECURE` is `tls`, `ssl` or `none`. |
 | `SKIP_MIGRATIONS=1` | Don't run migrations on container start. |
 | `TZ` | Time zone of the events (default `Europe/Berlin`). Used for the capture time of photos and time-based badges. |
+| `UPDATE_CHECK` | Daily check for a newer release on GitHub (default `true`; `false` turns it off). See [Update check](#update-check). |
+| `UPDATE_NOTIFY_EMAIL` | Who is mailed about a new release: empty = all admin accounts with an address, one or more addresses (comma separated) = only there, `off` = no mails. |
+| `UPDATE_CHECK_URL` | Release API to ask (default: this repository on GitHub), e.g. for a mirror or a fork. |
+
+### Update check
+Release images ask the GitHub API once a day for the latest release (GitHub sees the server's IP
+address; nothing else is sent). Admins see a note on the dashboard and get one mail per new version,
+if SMTP is configured. Images built from source or from `main` don't check.
 
 ### Database server
 - MariaDB **12.3 LTS** (supported until June 2029). `MARIADB_AUTO_UPGRADE` upgrades the data

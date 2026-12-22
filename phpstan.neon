@@ -22,6 +22,10 @@ parameters:
         - SMTP_SECURE
         - SMTP_FROM_EMAIL
         - SMTP_FROM_NAME
+        - APP_VERSION
+        - UPDATE_CHECK
+        - UPDATE_CHECK_URL
+        - UPDATE_NOTIFY_EMAIL
     ignoreErrors:
         # Pages receive $conn from lib/db.php via require_once, which PHPStan can't follow.
         - message: '#^Variable \$conn might not be defined\.$#'

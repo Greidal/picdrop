@@ -75,6 +75,29 @@ function sendInviteMail(string $toEmail, string $eventName, string $inviteToken)
     );
 }
 
+function sendUpdateMail(string $toEmail, string $current, string $latest, string $releaseUrl): bool
+{
+    $link = e($releaseUrl);
+    $upgrading = 'https://github.com/Greidal/picdrop/blob/main/UPGRADING.md';
+    // Tells operators of several instances which one is meant.
+    $instance = APP_URL !== '' ? APP_URL : PAGE_TITLE;
+    $name = e($instance);
+    $from = e($current);
+    $to = e($latest);
+
+    return sendMail(
+        $toEmail,
+        '[PicDrop] Update verfügbar: PicDrop ' . $latest,
+        "
+            <h2>Es gibt eine neue Version 🚀</h2>
+            <p>Deine Installation <b>$name</b> läuft mit <b>$from</b>, verfügbar ist <b>$to</b>.</p>
+            <p><a href='$link'>Release Notes ansehen</a></p>
+            <p>Lies vor dem Update die <a href='$upgrading'>Update-Hinweise</a>.</p>
+        ",
+        "PicDrop $latest ist verfügbar ($instance läuft mit $current). Release Notes: $releaseUrl - Update-Hinweise: $upgrading"
+    );
+}
+
 function sendMail(string $toEmail, string $subject, string $htmlBody, ?string $altBody = null): bool
 {
     try {
