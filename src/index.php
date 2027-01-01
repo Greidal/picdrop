@@ -258,19 +258,56 @@ require __DIR__ . '/lib/header.php';
         color: var(--success);
     }
 
+    /* The photo is the default; checking in without one is the small way out on the side. */
     .sheet-actions {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
+        display: flex;
+        align-items: stretch;
+        gap: 8px;
         margin-top: 22px;
     }
 
-    .sheet-actions .btn {
+    .sheet-actions .btn-primary {
+        flex: 1;
         max-width: none;
-        width: 100%;
-        font-size: 1rem;
-        padding: 14px 10px;
+        margin: 0;
+        font-size: 1.05rem;
+        padding: 15px 10px;
         box-sizing: border-box;
+    }
+
+    .skip-photo {
+        flex-shrink: 0;
+        background: none;
+        border: 1px solid #3a3a3a;
+        border-radius: 12px;
+        color: #aaa;
+        font-size: 0.78rem;
+        line-height: 1.2;
+        padding: 6px 10px;
+        cursor: pointer;
+    }
+
+    .abv-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .abv-row input {
+        flex: 1;
+        margin: 0;
+    }
+
+    .step-btn {
+        width: 38px;
+        height: 38px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        border: 1px solid #3a3a3a;
+        background: #222;
+        color: white;
+        font-size: 1.1rem;
+        cursor: pointer;
     }
 
     .grams-hint {
@@ -406,6 +443,17 @@ renderGuestCommon($eventId);
     <input type="text" id="uploader-name" placeholder="Dein Name (optional)"
         value="<?php echo e($prefilledName); ?>"
         style="text-align:center; font-size:1.2rem; max-width: 300px; border: 2px solid #333;">
+    <?php if ($showPegel): ?>
+        <div id="link-area">
+            <button type="button" class="btn-link" id="link-open" style="background:none; border:0; color:#aaa; text-decoration:underline; cursor:pointer; padding:6px;">Schon dabei? Mit Code weitermachen</button>
+            <form id="link-form" class="hidden" style="display:flex; gap:8px; max-width:300px; margin:6px auto 0;">
+                <input type="text" id="link-code" placeholder="Code, z. B. ABCD-EFGH" aria-label="Code vom anderen Gerät"
+                    autocomplete="one-time-code" autocapitalize="characters" maxlength="12" style="flex:1; text-transform:uppercase;">
+                <button type="submit" class="btn btn-primary btn-inline">Weiter</button>
+            </form>
+            <p class="hidden" id="link-help" style="color:#888; font-size:0.85rem; max-width:300px; margin:6px auto 0;">Den Code findest du auf deinem anderen Gerät unter „Mein Pegel“. Danach zählst du hier als dieselbe Person.</p>
+        </div>
+    <?php endif; ?>
 
     <div id="view-main">
         <h1><?php echo e($eventName); ?></h1>
@@ -501,7 +549,11 @@ renderGuestCommon($eventId);
                 <input type="range" id="ci-ml" min="10" max="1500" step="10">
 
                 <label class="sheet-label" for="ci-abv">Alkoholgehalt <output id="ci-abv-out"></output></label>
-                <input type="range" id="ci-abv" min="0" max="80" step="0.5">
+                <div class="abv-row">
+                    <button type="button" class="step-btn" data-step="-0.1" aria-label="0,1 % weniger">−</button>
+                    <input type="range" id="ci-abv" min="0" max="80" step="0.1">
+                    <button type="button" class="step-btn" data-step="0.1" aria-label="0,1 % mehr">+</button>
+                </div>
 
                 <!-- Rounds need "Mein Pegel", where recipients can remove them again. -->
                 <div id="ci-for"<?php echo $showPegel ? '' : ' hidden'; ?>>
@@ -512,8 +564,8 @@ renderGuestCommon($eventId);
                 </div>
 
                 <div class="sheet-actions">
-                    <button type="button" class="btn btn-secondary" id="ci-photo-btn" onclick="document.getElementById('ci-photo').click()">📸 Mit Foto</button>
-                    <button type="button" class="btn btn-primary" id="ci-submit" onclick="submitCheckin()">✅ Einchecken</button>
+                    <button type="button" class="btn btn-primary" id="ci-photo-btn" onclick="document.getElementById('ci-photo').click()">📸 Foto machen & einchecken</button>
+                    <button type="button" class="skip-photo" id="ci-submit" onclick="submitCheckin()">Ohne<br>Foto</button>
                 </div>
                 <input type="file" id="ci-photo" accept="image/*" capture="environment" class="hidden" onchange="submitCheckin(this.files[0])">
                 <button type="button" class="btn btn-secondary btn-small" style="margin:16px auto 0; display:block;" onclick="closeCheckin()">Abbrechen</button>
@@ -548,6 +600,44 @@ renderGuestCommon($eventId);
         localStorage.setItem('party_user', nameInput.value);
         nameInput.style.borderColor = "#333";
     });
+
+    const showPegel = <?php echo json_encode($showPegel); ?>;
+    // The device keeps its person: a new name renames it everywhere (ranking, rounds) right away.
+    nameInput.addEventListener('change', () => {
+        if (showPegel && nameInput.value.trim() !== '') Guest.api('profile', { name: nameInput.value.trim() }).catch(() => {});
+    });
+    nameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') nameInput.blur();
+    });
+    if (showPegel) {
+        // The server knows this device's name even if this browser forgot it.
+        if (!nameInput.value.trim()) {
+            Guest.api('state').then((s) => {
+                if (!nameInput.value.trim() && s.profile.name) {
+                    nameInput.value = s.profile.name;
+                    Guest.setName(s.profile.name);
+                }
+            }).catch(() => {});
+        }
+        const linkOpen = document.getElementById('link-open');
+        linkOpen.addEventListener('click', () => {
+            linkOpen.classList.add('hidden');
+            document.getElementById('link-form').classList.remove('hidden');
+            document.getElementById('link-help').classList.remove('hidden');
+            document.getElementById('link-code').focus();
+        });
+        document.getElementById('link-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const res = await Guest.linkDevice(document.getElementById('link-code').value);
+                nameInput.value = res.name || nameInput.value;
+                Guest.toast(res.name ? `Willkommen zurück, ${res.name}!` : 'Verknüpft!');
+                setTimeout(() => location.reload(), 900);
+            } catch (err) {
+                Guest.toast(err.message, true);
+            }
+        });
+    }
 
     function submitForm(formId, inputEl) {
         if (inputEl.files.length === 0) return;
@@ -770,6 +860,10 @@ renderGuestCommon($eventId);
             ci.ml.value = b.dataset.ml;
             updateCheckinLabels();
         });
+        document.querySelectorAll('.step-btn').forEach((b) => b.addEventListener('click', () => {
+            ci.abv.value = (Math.round((Number(ci.abv.value) + Number(b.dataset.step)) * 10) / 10).toFixed(1);
+            updateCheckinLabels();
+        }));
         document.getElementById('ci-people').addEventListener('click', (e) => {
             const b = e.target.closest('button');
             if (b) b.classList.toggle('selected');
@@ -791,8 +885,8 @@ renderGuestCommon($eventId);
         if (photo) data.append('image', photo);
         ci.busy = true;
         const submit = document.getElementById(photo ? 'ci-photo-btn' : 'ci-submit');
-        const label = submit.textContent;
-        submit.textContent = '⏳ …';
+        const label = submit.innerHTML;
+        submit.textContent = '⏳';
         try {
             const res = await Guest.api('checkin', {
                 drink_id: ci.drink.id,
@@ -807,7 +901,7 @@ renderGuestCommon($eventId);
             Guest.toast(e.message, true);
         } finally {
             ci.busy = false;
-            submit.textContent = label;
+            submit.innerHTML = label;
             document.getElementById('ci-photo').value = '';
         }
     }

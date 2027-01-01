@@ -26,7 +26,7 @@ $eventId = $_GET['event'] ?? '';
 if (!isValidUuid($eventId)) {
     respond(['error' => 'Ungültiges Event'], 400);
 }
-$stmt = $conn->prepare("SELECT name, setting_show_bar, setting_show_pegel, setting_merge_by_device, setting_strip_location FROM events WHERE uuid = ?");
+$stmt = $conn->prepare("SELECT name, setting_show_bar, setting_show_pegel, setting_merge_by_device, setting_rank_by, setting_strip_location FROM events WHERE uuid = ?");
 $stmt->bind_param("s", $eventId);
 $stmt->execute();
 $event = $stmt->get_result()->fetch_assoc();
@@ -49,22 +49,16 @@ $action = (string) ($_GET['action'] ?? '');
 if ($action !== 'checkin' && !$event['setting_show_pegel']) {
     respond(['error' => '„Mein Pegel“ ist für dieses Event ausgeschaltet.'], 403);
 }
-if (in_array($action, ['checkin', 'delete_checkin', 'profile'], true) && isDeviceBlocked($conn, $eventId, $device)) {
+if (in_array($action, ['checkin', 'update_checkin', 'delete_checkin', 'profile', 'link_code'], true) && isDeviceBlocked($conn, $eventId, $device)) {
     respond(['error' => '⛔ Dein Gerät wurde für dieses Event gesperrt.'], 403);
 }
 
 switch ($action) {
     case 'state':
-        respond(guestState($conn, $eventId, $device, (bool) $event['setting_merge_by_device']));
+        respond(guestState($conn, $eventId, $device, $event));
 
     case 'guests':
-        $guests = [];
-        foreach (drinkGuests($conn, $eventId) as $ref => $g) {
-            if ($g['device'] !== $device) {
-                $guests[] = ['ref' => $ref, 'name' => $g['name']];
-            }
-        }
-        respond(['guests' => $guests]);
+        respond(['guests' => drinkRoundCandidates(drinkGuests($conn, $eventId), $device, $name)]);
 
     case 'checkin':
         if ($name === '') {
@@ -75,7 +69,7 @@ switch ($action) {
             respond(['error' => 'Dieses Getränk gibt es hier nicht.'], 400);
         }
         $volume = isset($_POST['volume_ml']) ? (int) $_POST['volume_ml'] : null;
-        $abv = isset($_POST['abv']) ? (float) $_POST['abv'] : null;
+        $abv = isset($_POST['abv']) ? round((float) $_POST['abv'], 1) : null;
         $forSelf = ($_POST['self'] ?? '1') !== '0';
         $round = array_slice(array_map('strval', (array) ($_POST['round'] ?? [])), 0, 50);
         if ($round && !$event['setting_show_pegel']) {
@@ -107,6 +101,14 @@ switch ($action) {
             : "Prost! 🍻 Check-in erledigt!";
         respond(['ok' => true, 'message' => $message, 'count' => $count]);
 
+    case 'update_checkin':
+        $error = drinkUpdateCheckin($conn, $eventId, $device, (int) ($_POST['id'] ?? 0), (int) ($_POST['drink_id'] ?? 0),
+            (int) ($_POST['volume_ml'] ?? 0), (float) ($_POST['abv'] ?? 0), trim((string) ($_POST['time'] ?? '')), time());
+        if ($error !== null) {
+            respond(['error' => $error], 400);
+        }
+        respond(guestState($conn, $eventId, $device, $event));
+
     case 'delete_checkin':
         // Guests can undo their own check-ins (also drinks someone else gave them).
         $id = (int) ($_POST['id'] ?? 0);
@@ -134,7 +136,20 @@ switch ($action) {
             $changes['team_id'] = $valid ? $teamId : null;
         }
         drinkSaveProfile($conn, $eventId, $device, $changes);
-        respond(guestState($conn, $eventId, $device, (bool) $event['setting_merge_by_device']));
+        respond(guestState($conn, $eventId, $device, $event));
+
+    case 'link_code':
+        // Shown on "Mein Pegel"; entered in the other browser, which then uses this device id.
+        respond(['code' => drinkCreateLinkCode($conn, $eventId, $device), 'expires_in' => DEVICE_LINK_TTL]);
+
+    case 'link_device':
+        // No extra throttling: a code has ~40 bits, is single-use and lives 10 minutes, so guessing
+        // one is hopeless – and guests at a party share one IP, which would make a lockout hit everybody.
+        $linked = drinkRedeemLinkCode($conn, $eventId, (string) ($_POST['code'] ?? ''));
+        if ($linked === null) {
+            respond(['error' => 'Der Code stimmt nicht oder ist abgelaufen. Lass dir auf dem anderen Gerät einen neuen anzeigen.'], 400);
+        }
+        respond(['device_uuid' => $linked, 'name' => drinkLoadProfile($conn, $eventId, $linked)['name']]);
 
     case 'photos':
         // Own photos for the story collage (newest first).
@@ -162,17 +177,19 @@ function rememberName(mysqli $conn, string $eventId, string $device, string $nam
 }
 
 /** Everything the "Mein Pegel" page shows. */
-function guestState(mysqli $conn, string $eventId, string $device, bool $mergeByDevice): array
+function guestState(mysqli $conn, string $eventId, string $device, array $event): array
 {
     $now = time();
+    $rankBy = $event['setting_rank_by'] === 'peak' ? 'peak' : 'grams';
     $profile = drinkLoadProfile($conn, $eventId, $device);
     $drinks = drinkLoadCheckins($conn, $eventId, $device);
     $sim = simulateBac($drinks, $profile, $now);
-    $board = drinkBoard($conn, $eventId, $mergeByDevice, $now);
+    $board = drinkBoard($conn, $eventId, (bool) $event['setting_merge_by_device'], $now, $rankBy);
+    $isMe = static fn (array $p): bool => in_array($device, $p['devices'], true);
 
     $rank = null;
     foreach ($board['people'] as $i => $p) {
-        if ($p['device'] === $device) {
+        if ($isMe($p)) {
             $rank = $i + 1;
             break;
         }
@@ -191,6 +208,7 @@ function guestState(mysqli $conn, string $eventId, string $device, bool $mergeBy
     $history = array_map(static fn ($d) => [
         'id' => $d['id'],
         'ts' => $d['ts'],
+        'drink_id' => $d['drink_id'],
         'drink' => $d['drink'],
         'img' => $d['img'],
         'volume_ml' => $d['volume_ml'],
@@ -214,22 +232,33 @@ function guestState(mysqli $conn, string $eventId, string $device, bool $mergeBy
             'team_id' => $profile['team_id'],
             'team' => $profile['team'],
             'is_default' => $profile['is_default'],
+            'body_set' => $profile['body_set'],
         ],
         'bac' => $sim,
         'limit' => DRIVING_LIMIT,
+        // the numbers behind the estimate, shown under "So rechnen wir"
+        'calc' => [
+            'r' => WIDMARK_R[$profile['sex']],
+            'body_water_l' => round(WIDMARK_R[$profile['sex']] * $profile['weight_kg'], 1),
+            'deficit' => RESORPTION_DEFICIT,
+            'elimination' => ELIMINATION_PER_HOUR,
+            'absorption_min' => ABSORPTION_MINUTES,
+        ],
+        'menu' => drinkMenu($conn, $eventId),
+        'rank_by' => $rankBy,
         'stats' => $stats,
         'history' => $history,
         'badges' => drinkBadges($drinks, $sim, ['photos' => $photos, 'rounds' => $rounds, 'team' => $profile['team'] !== null, 'rank' => $rank]),
         'teams' => drinkTeams($conn, $eventId),
         'board' => [
+            // Ranked by the highest BAC, that value is what the ranking shows, to everybody.
             'people' => array_map(static fn ($p) => [
-                'name' => $p['name'], 'team' => $p['team'], 'points' => $p['points'], 'drinks' => $p['drinks'],
-                // other guests' BAC stays private on the guest pages
-                'bac' => $p['device'] === $device ? $p['bac'] : null, 'me' => $p['device'] === $device,
+                'name' => $p['name'], 'team' => $p['team'], 'grams' => $p['grams'], 'drinks' => $p['drinks'],
+                'peak' => $rankBy === 'peak' || $isMe($p) ? $p['peak'] : null, 'me' => $isMe($p),
             ], array_slice($board['people'], 0, 10)),
             'teams' => array_map(static fn ($t) => [
-                'name' => $t['name'], 'members' => $t['members'], 'points' => $t['points'],
-                'avg_points' => $t['avg_points'], 'me' => $t['name'] === $profile['team'],
+                'name' => $t['name'], 'members' => $t['members'], 'grams' => $t['grams'], 'avg_grams' => $t['avg_grams'],
+                'avg_peak' => $rankBy === 'peak' ? $t['avg_peak'] : null, 'me' => $t['name'] === $profile['team'],
             ], array_slice($board['teams'], 0, 10)),
         ],
     ];

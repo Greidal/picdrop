@@ -123,7 +123,7 @@ test.describe('drink mode (phone)', () => {
     await page.getByRole('button', { name: /Maß/ }).click();
     await expect(page.locator('#ci-ml-out')).toHaveText('1 l');
     await page.locator('#ci-people').getByRole('button', { name: 'Freundin' }).click();
-    await page.getByRole('button', { name: '✅ Einchecken' }).click();
+    await page.getByRole('button', { name: 'Ohne Foto' }).click();
     await expect(page.locator('#guest-toast')).toHaveText('Prost! 🍻 Runde für dich und 1 weitere eingecheckt.');
 
     const state = await request.post(`/drink_api.php?action=state&event=${uuid}`, { multipart: { device_uuid: friend } });
@@ -136,7 +136,7 @@ test.describe('drink mode (phone)', () => {
     await page.goto(`/index.php?event=${uuid}#drink`);
     await page.locator('#uploader-name').fill('Pegel-Paul');
     await page.getByRole('button', { name: 'Helles einchecken' }).click();
-    await page.getByRole('button', { name: '✅ Einchecken' }).click();
+    await page.getByRole('button', { name: 'Ohne Foto' }).click();
     await expect(page.locator('#guest-toast')).toContainText('Prost!');
 
     await page.getByRole('link', { name: '📈 Mein Pegel' }).click();
@@ -157,11 +157,96 @@ test.describe('drink mode (phone)', () => {
     await expect(page.locator('#history')).toContainText('Hier erscheinen deine Getränke.');
   });
 
+  test('a check-in can be corrected afterwards and the calculation is explained', async ({ page }) => {
+    await page.goto(`/index.php?event=${uuid}#drink`);
+    await page.locator('#uploader-name').fill('Korrektur-Kai');
+    await page.getByRole('button', { name: 'Helles einchecken' }).click();
+    // alcohol in 0.1 steps
+    await page.getByRole('button', { name: '0,1 % mehr' }).click();
+    await expect(page.locator('#ci-abv-out')).toHaveText('5,1 %');
+    await page.getByRole('button', { name: 'Ohne Foto' }).click();
+    await expect(page.locator('#guest-toast')).toContainText('Prost!');
+
+    await page.goto(`/pegel.php?event=${uuid}`);
+    await expect(page.locator('#profile-warning')).toBeVisible();
+    await expect(page.locator('#bac-basis')).toContainText('75 kg · männlich (Standardwerte)');
+    await page.getByText('So rechnen wir').click();
+    await expect(page.locator('#c-water')).toHaveText('75 kg × 0,68 = 51 l');
+
+    await expect(page.locator('#history li').first()).toContainText('500 ml · 5,1 %');
+    await page.getByRole('button', { name: 'Eintrag ändern' }).click();
+    await page.locator('#e-ml').fill('330');
+    await page.getByRole('button', { name: '0,1 % weniger' }).click();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.locator('#guest-toast')).toHaveText('Gespeichert ✅');
+    await expect(page.locator('#history li').first()).toContainText('330 ml · 5 %');
+
+    await page.locator('#p-weight').fill('60');
+    await page.locator('#p-weight').dispatchEvent('change');
+    await expect(page.locator('#profile-warning')).toBeHidden();
+  });
+
+  test('a guest stays the same person after renaming and in another browser', async ({ page, browser }) => {
+    await page.goto(`/index.php?event=${uuid}#drink`);
+    await page.locator('#uploader-name').fill('Geräte-Gabi');
+    await page.getByRole('button', { name: 'Helles einchecken' }).click();
+    await page.getByRole('button', { name: 'Ohne Foto' }).click();
+    await expect(page.locator('#guest-toast')).toContainText('Prost!');
+
+    // renaming keeps the drinks with the device
+    await page.locator('#uploader-name').fill('Gabi');
+    const saved = page.waitForResponse((r) => r.url().includes('action=profile'));
+    await page.locator('#uploader-name').press('Enter');
+    await saved;
+    await page.goto(`/pegel.php?event=${uuid}`);
+    await expect(page.locator('#board .rank-row.me')).toContainText('Gabi');
+    await expect(page.locator('#board .rank-row.me')).toContainText('1 Getränke');
+    await expect(page.locator('#board')).not.toContainText('Geräte-Gabi');
+
+    await page.getByRole('button', { name: 'Code anzeigen' }).click();
+    await expect(page.locator('#link-code')).toHaveText(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    const code = (await page.locator('#link-code').textContent())!;
+
+    // a second browser (fresh storage) continues as the same person with the code
+    const other = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+    const page2 = await other.newPage();
+    await page2.goto(`/index.php?event=${uuid}`);
+    await page2.getByRole('button', { name: 'Schon dabei? Mit Code weitermachen' }).click();
+    await page2.getByLabel('Code vom anderen Gerät').fill(code.toLowerCase());
+    await page2.getByRole('button', { name: 'Weiter' }).click();
+    await expect(page2.locator('#guest-toast')).toHaveText('Willkommen zurück, Gabi!');
+    await page2.waitForLoadState('load');
+    await expect(page2.locator('#uploader-name')).toHaveValue('Gabi');
+    await page2.goto(`/pegel.php?event=${uuid}`);
+    await expect(page2.locator('#history li')).toHaveCount(1);
+
+    // single use
+    const again = await page2.request.post(`/drink_api.php?action=link_device&event=${uuid}`, { multipart: { device_uuid: 'dev_third_browser', code } });
+    expect(again.status()).toBe(400);
+    await other.close();
+  });
+
+  test('the round picker lists everybody once and not myself', async ({ page, request }) => {
+    const name = `Doppel-${unique()}`;
+    for (const device of [`dev_dup1_${unique()}`, `dev_dup2_${unique()}`]) {
+      await request.post(`/drink_api.php?action=profile&event=${uuid}`, { multipart: { device_uuid: device, name } });
+    }
+    // me under my name on another phone
+    await request.post(`/drink_api.php?action=profile&event=${uuid}`, { multipart: { device_uuid: `dev_me2_${unique()}`, name: 'Runden-Rita' } });
+
+    await page.goto(`/index.php?event=${uuid}#drink`);
+    await page.locator('#uploader-name').fill('Runden-Rita');
+    await page.getByRole('button', { name: 'Helles einchecken' }).click();
+    await expect(page.locator('#ci-people').getByRole('button', { name })).toHaveCount(1);
+    await expect(page.locator('#ci-people').getByRole('button', { name: 'Runden-Rita' })).toHaveCount(0);
+    await expect(page.locator('#ci-people').getByRole('button', { name: 'Ich' })).toHaveCount(1);
+  });
+
   test('the evening can be exported as a story image', async ({ page }) => {
     await page.goto(`/index.php?event=${uuid}#drink`);
     await page.locator('#uploader-name').fill('Story-Steffi');
     await page.getByRole('button', { name: 'Helles einchecken' }).click();
-    await page.getByRole('button', { name: '✅ Einchecken' }).click();
+    await page.getByRole('button', { name: 'Ohne Foto' }).click();
     await expect(page.locator('#guest-toast')).toContainText('Prost!');
 
     await page.goto(`/story.php?event=${uuid}`);

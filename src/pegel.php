@@ -326,6 +326,142 @@ renderGuestCommon($eventId);
         color: #888;
         padding: 10px 0;
     }
+
+    .profile-warning {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        border-color: #ffb000;
+        background: rgba(255, 176, 0, 0.08);
+    }
+
+    .profile-warning p {
+        margin: 0;
+        flex: 1;
+        font-size: 0.9rem;
+        line-height: 1.35;
+    }
+
+    #bac-basis {
+        color: #888;
+        font-size: 0.8rem;
+        margin-top: 6px;
+    }
+
+    .calc {
+        margin-top: 14px;
+        text-align: left;
+        font-size: 0.85rem;
+        color: #bbb;
+    }
+
+    .calc summary {
+        cursor: pointer;
+        color: #ddd;
+        font-weight: 600;
+    }
+
+    .calc p {
+        margin: 8px 0 0;
+        line-height: 1.45;
+    }
+
+    .calc code {
+        color: white;
+        font-family: inherit;
+        font-weight: bold;
+    }
+
+    .history .actions {
+        display: flex;
+        gap: 2px;
+        flex-shrink: 0;
+    }
+
+    /* Edit sheet (same look as the check-in sheet on the start page) */
+    .sheet-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.7);
+        z-index: 1500;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        backdrop-filter: blur(4px);
+    }
+
+    .sheet {
+        background: #1a1a1a;
+        width: 100%;
+        max-width: 520px;
+        max-height: 92vh;
+        overflow-y: auto;
+        border-radius: 20px 20px 0 0;
+        border: 1px solid #333;
+        border-bottom: none;
+        padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+        box-sizing: border-box;
+    }
+
+    .sheet h2 {
+        margin: 0 0 4px;
+        font-size: 1.3rem;
+    }
+
+    .sheet-label {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin: 16px 0 6px;
+        font-size: 0.9rem;
+        color: #aaa;
+    }
+
+    .sheet-label output {
+        color: white;
+        font-weight: bold;
+    }
+
+    .sheet select,
+    .sheet input[type=time] {
+        margin: 0;
+    }
+
+    .abv-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .abv-row input {
+        flex: 1;
+        margin: 0;
+    }
+
+    .step-btn {
+        width: 38px;
+        height: 38px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        border: 1px solid #3a3a3a;
+        background: #222;
+        color: white;
+        font-size: 1.1rem;
+        cursor: pointer;
+    }
+
+    .sheet-actions {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 10px;
+        margin-top: 22px;
+    }
+
+    .sheet-actions .btn {
+        max-width: none;
+        width: 100%;
+        margin: 0;
+    }
 </style>
 
 <div class="container">
@@ -333,6 +469,12 @@ renderGuestCommon($eventId);
         <a href="index.php?event=<?php echo e(urlencode($eventId)); ?>" class="btn btn-secondary btn-small">🔙 Zurück</a>
         <a href="index.php?event=<?php echo e(urlencode($eventId)); ?>#drink" class="btn btn-secondary btn-small">🍺 Getränk einchecken</a>
     </div>
+    <div class="card profile-warning hidden" id="profile-warning">
+        <span style="font-size:1.6rem;">⚖️</span>
+        <p><strong>Dein Pegel ist noch geraten.</strong> Bis du Gewicht und Geschlecht einstellst, rechnen wir mit 75 kg, männlich.</p>
+        <a href="#profile" class="btn btn-primary btn-small btn-inline">Einstellen</a>
+    </div>
+
     <div class="card hero">
         <div class="hero-label">Geschätzter Pegel</div>
         <div id="bac-now">–</div>
@@ -347,6 +489,16 @@ renderGuestCommon($eventId);
                 <div class="v" id="t-sober">–</div>
             </div>
         </div>
+        <div id="bac-basis"></div>
+        <details class="calc">
+            <summary>So rechnen wir</summary>
+            <p>Jedes Getränk zählt mit seinem reinen Alkohol: <code>Menge × Vol-% × 0,8 g/ml</code>.
+                Etwa <span id="c-deficit"></span> davon kommen nie im Blut an, der Rest wird über <span id="c-absorb"></span> Minuten aufgenommen.</p>
+            <p>Verteilt wird der Alkohol auf dein Körperwasser: <code id="c-water"></code>.
+                So ergeben 10 g Alkohol bei dir etwa <code id="c-per10"></code>.</p>
+            <p>Dein Körper baut pro Stunde etwa <code id="c-elim"></code> ab. Deshalb liegt jemand, der gleich viel, aber langsamer getrunken hat, niedriger.</p>
+            <p>Leichtere Menschen und Frauen (weniger Körperwasser) haben bei gleicher Menge deutlich höhere Werte. Stimmen Menge und Vol-% in deinen Einträgen nicht, stimmt auch der Pegel nicht – du kannst sie unten antippen und korrigieren.</p>
+        </details>
     </div>
 
     <div class="card">
@@ -384,7 +536,7 @@ renderGuestCommon($eventId);
         <span><strong>Dein Abend als Insta-Story</strong><br><small style="color:#fde;">Statistiken & Fotos als Bild zum Teilen</small></span>
     </a>
 
-    <div class="card">
+    <div class="card" id="profile">
         <h3>⚙️ Für die Berechnung</h3>
         <div class="profile-row">
             <label for="p-name">Name</label>
@@ -406,10 +558,43 @@ renderGuestCommon($eventId);
             <label for="p-team">Team</label>
             <select id="p-team"></select>
         </div>
+        <div class="profile-row">
+            <span style="width:80px; flex-shrink:0;">Anderes Gerät</span>
+            <span style="flex:1; min-width:0;">
+                <button type="button" class="btn btn-secondary btn-small btn-inline" id="link-show">Code anzeigen</button>
+                <span id="link-box" class="hidden">
+                    <strong id="link-code" style="display:block; font-size:1.5rem; letter-spacing:0.08em; font-variant-numeric:tabular-nums;"></strong>
+                    <small style="color:#888;">Im anderen Browser oder auf dem anderen Handy unter „Mit Code weitermachen“ eingeben. Gilt 10 Minuten und nur einmal.</small>
+                </span>
+            </span>
+        </div>
         <div class="profile-row hidden" id="new-team-row">
             <label for="p-new-team">Neues Team</label>
             <input type="text" id="p-new-team" maxlength="40" placeholder="Teamname">
             <button type="button" class="btn btn-primary btn-inline" onclick="createTeam()">Gründen</button>
+        </div>
+    </div>
+
+    <div id="edit-sheet" class="sheet-backdrop hidden" onclick="if (event.target === this) closeEdit()">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="e-title">
+            <h2 id="e-title">Eintrag ändern</h2>
+            <small class="muted" id="e-from"></small>
+            <label class="sheet-label" for="e-drink">Getränk</label>
+            <select id="e-drink"></select>
+            <label class="sheet-label" for="e-time">Uhrzeit</label>
+            <input type="time" id="e-time" required>
+            <label class="sheet-label" for="e-ml">Menge <output id="e-ml-out"></output></label>
+            <input type="range" id="e-ml" min="10" max="1500" step="10">
+            <label class="sheet-label" for="e-abv">Alkoholgehalt <output id="e-abv-out"></output></label>
+            <div class="abv-row">
+                <button type="button" class="step-btn" data-step="-0.1" aria-label="0,1 % weniger">−</button>
+                <input type="range" id="e-abv" min="0" max="80" step="0.1">
+                <button type="button" class="step-btn" data-step="0.1" aria-label="0,1 % mehr">+</button>
+            </div>
+            <div class="sheet-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeEdit()">Abbrechen</button>
+                <button type="button" class="btn btn-primary" id="e-save" onclick="saveEdit()">Speichern</button>
+            </div>
         </div>
     </div>
 
@@ -467,6 +652,16 @@ renderGuestCommon($eventId);
         document.getElementById('t-sober').textContent = b.sober_at ? 'ca. ' + Guest.formatTime(b.sober_at) + ' Uhr' : (b.current === 0 ? 'vermutlich jetzt' : '–');
         document.getElementById('t-limit').title = b.below_limit_at ? relTime(b.below_limit_at) : '';
         document.getElementById('t-sober').title = b.sober_at ? relTime(b.sober_at) : '';
+
+        const p = state.profile, c = state.calc;
+        const de = (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d });
+        document.getElementById('profile-warning').classList.toggle('hidden', p.body_set);
+        document.getElementById('bac-basis').textContent = `aus ${de(state.stats.grams, 0)} g Alkohol · ${de(p.weight_kg, 0)} kg · ${p.sex === 'f' ? 'weiblich' : 'männlich'}` + (p.body_set ? '' : ' (Standardwerte)');
+        document.getElementById('c-deficit').textContent = de(c.deficit * 100, 0) + ' %';
+        document.getElementById('c-absorb').textContent = c.absorption_min;
+        document.getElementById('c-water').textContent = `${de(p.weight_kg, 0)} kg × ${de(c.r, 2)} = ${de(c.body_water_l)} l`;
+        document.getElementById('c-per10').textContent = de(10 * (1 - c.deficit) / c.body_water_l, 2) + ' ‰';
+        document.getElementById('c-elim').textContent = de(c.elimination, 2) + ' ‰';
 
         drawChart();
         renderHistory();
@@ -560,6 +755,11 @@ renderGuestCommon($eventId);
             if (d.from) meta += ` · 🎁 von ${d.from}`;
             what.appendChild(el('small', {}, meta));
             li.appendChild(what);
+            const actions = el('span', { class: 'actions' });
+            const edit = el('button', { class: 'icon-btn', type: 'button', title: 'Eintrag ändern', 'aria-label': 'Eintrag ändern' });
+            edit.innerHTML = '<i class="fa fa-pen"></i>';
+            edit.addEventListener('click', () => openEdit(d));
+            actions.appendChild(edit);
             const del = el('button', { class: 'icon-btn danger', type: 'button', title: 'Eintrag löschen', 'aria-label': 'Eintrag löschen' });
             del.innerHTML = '<i class="fa fa-trash"></i>';
             del.addEventListener('click', async () => {
@@ -567,7 +767,8 @@ renderGuestCommon($eventId);
                 await Guest.api('delete_checkin', { id: d.id }).catch((e) => Guest.toast(e.message, true));
                 load();
             });
-            li.appendChild(del);
+            actions.appendChild(del);
+            li.appendChild(actions);
             list.appendChild(li);
         });
     }
@@ -582,7 +783,6 @@ renderGuestCommon($eventId);
             ['⏱️ Tempo', s.per_hour !== null ? fmt(s.per_hour) + ' / h' : '–'],
             ['⌛ Dauer', s.duration_min >= 60 ? Math.floor(s.duration_min / 60) + ' h ' + (s.duration_min % 60) + ' min' : s.duration_min + ' min'],
             ['❤️ Liebling', s.favorite ? s.favorite.name : '–'],
-            ['⭐ Punkte', fmt(s.points)],
             ['🏆 Platz', s.rank ? '#' + s.rank : '–'],
             ['🤝 Team-Platz', s.team_rank ? '#' + s.team_rank : '–'],
             ['📸 Fotos', s.photos],
@@ -625,10 +825,21 @@ renderGuestCommon($eventId);
             const row = el('div', { class: 'rank-row' + (r.me ? ' me' : '') });
             row.appendChild(el('span', { class: 'pos' }, ['🥇', '🥈', '🥉'][i] || '#' + (i + 1)));
             const name = el('span', { class: 'nm' }, r.name);
-            const detail = boardTab === 'teams' ? `${r.members} Mitglieder · Ø ${r.avg_points.toLocaleString('de-DE')} Pkt` : (r.team ? `👥 ${r.team} · ${r.drinks} Getränke` : `${r.drinks} Getränke`);
+            const byPeak = state.rank_by === 'peak';
+            const de = (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d });
+            // Teams are ranked by their members' average.
+            const detail = boardTab === 'teams'
+                ? `${r.members} Mitglieder · ${de(r.grams, 0)} g gesamt`
+                : (r.team ? `👥 ${r.team} · ` : '') + `${r.drinks} Getränke` + (byPeak ? ` · ${de(r.grams, 0)} g` : '');
             name.appendChild(el('small', { style: 'display:block' }, detail));
             row.appendChild(name);
-            row.appendChild(el('span', { class: 'pts' }, Number(r.points).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' Pkt'));
+            let value;
+            if (boardTab === 'teams') {
+                value = byPeak ? 'Ø ' + Guest.formatBac(r.avg_peak) : `Ø ${de(r.avg_grams, 0)} g`;
+            } else {
+                value = byPeak ? Guest.formatBac(r.peak) : `${de(r.grams, 0)} g`;
+            }
+            row.appendChild(el('span', { class: 'pts' }, value));
             box.appendChild(row);
         });
     }
@@ -683,6 +894,18 @@ renderGuestCommon($eventId);
         load('profile', { team_id: teamField.value || '0' }).then(() => Guest.toast(teamField.value ? 'Willkommen im Team! 🤝' : 'Team verlassen'));
     });
 
+    // Same person in another browser or on another phone: it takes over this device id with the code.
+    document.getElementById('link-show').addEventListener('click', async () => {
+        try {
+            const res = await Guest.api('link_code');
+            document.getElementById('link-code').textContent = res.code;
+            document.getElementById('link-box').classList.remove('hidden');
+            document.getElementById('link-show').textContent = 'Neuen Code anzeigen';
+        } catch (e) {
+            Guest.toast(e.message, true);
+        }
+    });
+
     async function createTeam() {
         const name = document.getElementById('p-new-team').value.trim();
         if (!name) return;
@@ -692,11 +915,73 @@ renderGuestCommon($eventId);
         Guest.toast('Team „' + name + '“ gegründet! 🤝');
     }
 
+    // --- Edit a check-in ---
+    const edit = { id: null, drink: document.getElementById('e-drink'), ml: document.getElementById('e-ml'), abv: document.getElementById('e-abv') };
+
+    function updateEditLabels() {
+        const ml = Number(edit.ml.value);
+        document.getElementById('e-ml-out').textContent = ml >= 1000 ? (ml / 1000).toLocaleString('de-DE') + ' l' : ml + ' ml';
+        document.getElementById('e-abv-out').textContent = Number(edit.abv.value).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+    }
+
+    function openEdit(d) {
+        edit.id = d.id;
+        edit.drink.replaceChildren();
+        const menu = state.menu.some((m) => m.id === d.drink_id) ? state.menu : [{ id: d.drink_id, name: d.drink }, ...state.menu];
+        menu.forEach((m) => {
+            const o = el('option', { value: m.id }, m.name);
+            if (m.id === d.drink_id) o.selected = true;
+            edit.drink.appendChild(o);
+        });
+        document.getElementById('e-time').value = Guest.formatTime(d.ts);
+        document.getElementById('e-from').textContent = d.from ? `🎁 von ${d.from}` : '';
+        edit.ml.value = d.known ? d.volume_ml : 500;
+        edit.abv.value = d.known ? d.abv : 5;
+        updateEditLabels();
+        document.getElementById('edit-sheet').classList.remove('hidden');
+    }
+
+    function closeEdit() {
+        document.getElementById('edit-sheet').classList.add('hidden');
+    }
+
+    async function saveEdit() {
+        const btn = document.getElementById('e-save');
+        btn.disabled = true;
+        try {
+            state = await Guest.api('update_checkin', {
+                id: edit.id, drink_id: edit.drink.value, volume_ml: edit.ml.value, abv: edit.abv.value,
+                time: document.getElementById('e-time').value
+            });
+            closeEdit();
+            render();
+            Guest.toast('Gespeichert ✅');
+        } catch (e) {
+            Guest.toast(e.message, true);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    edit.ml.addEventListener('input', updateEditLabels);
+    edit.abv.addEventListener('input', updateEditLabels);
+    // switching the drink suggests its default amount and alcohol
+    edit.drink.addEventListener('change', () => {
+        const m = state.menu.find((x) => x.id === Number(edit.drink.value));
+        if (m && m.volume_ml !== null) edit.ml.value = m.volume_ml;
+        if (m && m.abv !== null) edit.abv.value = m.abv;
+        updateEditLabels();
+    });
+    document.querySelectorAll('#edit-sheet .step-btn').forEach((b) => b.addEventListener('click', () => {
+        edit.abv.value = (Math.round((Number(edit.abv.value) + Number(b.dataset.step)) * 10) / 10).toFixed(1);
+        updateEditLabels();
+    }));
+
     window.addEventListener('resize', () => state && drawChart());
     load();
     // keep the curve moving while the page is open
     setInterval(() => {
-        if (!document.hidden && document.activeElement?.tagName !== 'INPUT') load();
+        if (!document.hidden && document.activeElement?.tagName !== 'INPUT' && document.getElementById('edit-sheet').classList.contains('hidden')) load();
     }, 60000);
 </script>
 </body>

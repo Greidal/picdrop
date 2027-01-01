@@ -8,9 +8,9 @@ A web-based photo gallery and event management system built with PHP and MySQL/M
 - **Photo Gallery**: Guests upload photos from their phone – also several at once, with progress – and view them in the gallery and live slideshow.
 - **Event Management**: Dashboard grouped into own, shared and (for admins) other users' events, with search and an archive for past events. Settings per event: logo, guest link with QR code (PNG/SVG), upload and slideshow options, drink menu, team members.
 - **Gallery**: Select several photos and download them as a ZIP or delete them together.
-- **Drink mode**: Guests check in drinks (amount and alcohol content via slider or glass presets, optionally with a photo, also as a round for others) and collect points for the leaderboard.
+- **Drink mode**: Guests check in drinks (amount via glass presets or a slider in 10 ml steps, alcohol content in 0.1 % steps, by default with a photo, also as a round for others) and can correct them afterwards.
 - **"Mein Pegel"** (separate setting per event, off for events created before it existed): estimated blood alcohol curve with forecast, stats, badges, team ranking and a story image to share. The slideshow can show the photographer's estimated BAC at the time of the photo. All BAC values are rough estimates (Widmark formula) and must not be used to decide whether someone can drive.
-- **Leaderboard**: Points per guest and per team.
+- **Leaderboard**: Guests and teams ranked by pure alcohol (grams) or by their highest estimated BAC, teams by their members' average. A phone always stays the same person, also after renaming; the same name on two phones counts as one person, and a one-time code moves a guest to another browser or phone.
 - **Email Notifications**: Uses PHPMailer for sending emails (e.g., verification, notifications).
 - **Download as ZIP**: Download all images of an event (plus a CSV export) as a ZIP archive.
 - **Configurable via Docker**: Includes Docker and Docker Compose setup for easy deployment.

@@ -156,7 +156,9 @@ test.describe('event settings', () => {
     expect((await request.post(`/drink_api.php?action=state&event=${uuid}`, { multipart: { device_uuid: device } })).status()).toBe(403);
     const checkin = await request.post(`/drink_api.php?action=checkin&event=${uuid}`, { multipart: { device_uuid: device, name: 'Sepp', drink_id: drinkId! } });
     expect(checkin.status()).toBe(200);
-    const board = await (await page.request.get(`/get_leaderboard_data.php?event=${uuid}`)).json();
+    // ranking by BAC needs "Mein Pegel": falls back to pure alcohol
+    const board = await (await page.request.get(`/get_leaderboard_data.php?event=${uuid}&rank=peak`)).json();
+    expect(board).toMatchObject({ rank_by: 'grams', with_bac: false });
     expect(board.users[0]).toMatchObject({ uploader_name: 'Sepp', bac: null });
 
     // no rounds: recipients could only remove them on "Mein Pegel"
@@ -167,11 +169,11 @@ test.describe('event settings', () => {
     await page.locator('#uploader-name').fill('Sepp');
     await page.getByRole('button', { name: 'Helles einchecken' }).click();
     await expect(page.getByText('Für wen?')).toBeHidden();
-    await page.getByRole('button', { name: '✅ Einchecken' }).click();
+    await page.getByRole('button', { name: 'Ohne Foto' }).click();
     await expect(page.locator('#guest-toast')).toHaveText('Prost! 🍻 Check-in erledigt!');
   });
 
-  test('drinks without amount and alcohol count as points but not for the BAC until filled in', async ({ page, request }) => {
+  test('drinks without amount and alcohol count as drinks but with 0 g until filled in', async ({ page, request }) => {
     const uuid = await createEvent(page, `Offen ${unique()}`);
     await page.goto(`/manage_event.php?event=${uuid}`);
     await page.locator('#drink-template').selectOption('Helles');
@@ -187,7 +189,7 @@ test.describe('event settings', () => {
     await request.post(`/drink_api.php?action=checkin&event=${uuid}`, { multipart: { device_uuid: device, name: 'Sepp', drink_id: drinkId! } });
     const state = async () => (await (await request.post(`/drink_api.php?action=state&event=${uuid}`, { multipart: { device_uuid: device } })).json());
     expect((await state()).history[0]).toMatchObject({ known: false, grams: 0 });
-    expect((await state()).stats.points).toBe(1);
+    expect((await state()).stats).toMatchObject({ count: 1, grams: 0 });
 
     await row.getByLabel('Standardmenge in ml').fill('20');
     await row.getByLabel('Alkoholgehalt in Vol-%').fill('18');
@@ -196,7 +198,7 @@ test.describe('event settings', () => {
     expect((await state()).history[0]).toMatchObject({ known: true, volume_ml: 20, abv: 18 });
   });
 
-  test('deleting a drink keeps its check-ins and points', async ({ page, request }) => {
+  test('deleting a drink keeps its check-ins', async ({ page, request }) => {
     const uuid = await createEvent(page, `Soft ${unique()}`);
     await page.goto(`/manage_event.php?event=${uuid}`);
     await page.locator('#drink-template').selectOption('Helles');
@@ -211,7 +213,7 @@ test.describe('event settings', () => {
     await expect(page.locator('.msg.success')).toHaveText('Getränk gelöscht.');
 
     const board = await (await page.request.get(`/get_leaderboard_data.php?event=${uuid}`)).json();
-    expect(board.users[0]).toMatchObject({ uploader_name: 'Sepp', count: 1 });
+    expect(board.users[0]).toMatchObject({ uploader_name: 'Sepp', drinks: 1, grams: 19.7 });
     expect(board.drinks[0]).toMatchObject({ name: 'Helles' });
 
     // gone from the menu: no new check-ins
