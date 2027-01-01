@@ -34,15 +34,19 @@
   <file src="src/get_leaderboard_data.php">
     <TaintedHtml>
       <code><![CDATA[echo json_encode([
+    'rank_by' => $rankBy,
+    'with_bac' => $withBac,
     'users' => $users,
-    'teams' => array_map(static fn ($t) => ['avg_bac' => $withBac ? $t['avg_bac'] : null] + $t, $board['teams']),
+    'teams' => array_map(static fn ($t) => ['avg_bac' => $withBac ? $t['avg_bac'] : null, 'avg_peak' => $withBac ? $t['avg_peak'] : null] + $t, $board['teams']),
     'drinks' => $drinks
 ]);]]></code>
     </TaintedHtml>
     <TaintedTextWithQuotes>
       <code><![CDATA[echo json_encode([
+    'rank_by' => $rankBy,
+    'with_bac' => $withBac,
     'users' => $users,
-    'teams' => array_map(static fn ($t) => ['avg_bac' => $withBac ? $t['avg_bac'] : null] + $t, $board['teams']),
+    'teams' => array_map(static fn ($t) => ['avg_bac' => $withBac ? $t['avg_bac'] : null, 'avg_peak' => $withBac ? $t['avg_peak'] : null] + $t, $board['teams']),
     'drinks' => $drinks
 ]);]]></code>
     </TaintedTextWithQuotes>

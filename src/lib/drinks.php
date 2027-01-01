@@ -28,13 +28,13 @@ const DRINK_CONTAINERS = [
 
 function drinkDefaultProfile(): array
 {
-    return ['name' => '', 'weight_kg' => 75.0, 'sex' => 'm', 'team_id' => null, 'team' => null, 'is_default' => true];
+    return ['name' => '', 'weight_kg' => 75.0, 'sex' => 'm', 'team_id' => null, 'team' => null, 'is_default' => true, 'body_set' => false];
 }
 
 function drinkLoadProfiles(mysqli $conn, string $eventId): array
 {
     $stmt = $conn->prepare("
-        SELECT p.device_uuid, p.name, p.weight_kg, p.sex, p.team_id, t.name AS team
+        SELECT p.device_uuid, p.name, p.weight_kg, p.sex, p.body_set, p.team_id, t.name AS team
         FROM drinker_profiles p LEFT JOIN teams t ON t.id = p.team_id
         WHERE p.event_uuid = ?");
     $stmt->bind_param("s", $eventId);
@@ -48,6 +48,7 @@ function drinkLoadProfiles(mysqli $conn, string $eventId): array
             'team_id' => $row['team_id'] !== null ? (int) $row['team_id'] : null,
             'team' => $row['team'],
             'is_default' => false,
+            'body_set' => (bool) $row['body_set'],
         ];
     }
     return $profiles;
@@ -66,11 +67,12 @@ function drinkSaveProfile(mysqli $conn, string $eventId, string $deviceUuid, arr
     $weight = max(30.0, min(250.0, (float) $profile['weight_kg']));
     $sex = $profile['sex'] === 'f' ? 'f' : 'm';
     $teamId = $profile['team_id'] !== null ? (int) $profile['team_id'] : null;
+    $bodySet = (int) ($profile['body_set'] || isset($changes['weight_kg']) || isset($changes['sex']));
 
     $stmt = $conn->prepare("
-        INSERT INTO drinker_profiles (event_uuid, device_uuid, name, weight_kg, sex, team_id) VALUES (?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE name = VALUES(name), weight_kg = VALUES(weight_kg), sex = VALUES(sex), team_id = VALUES(team_id)");
-    $stmt->bind_param("sssdsi", $eventId, $deviceUuid, $name, $weight, $sex, $teamId);
+        INSERT INTO drinker_profiles (event_uuid, device_uuid, name, weight_kg, sex, body_set, team_id) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE name = VALUES(name), weight_kg = VALUES(weight_kg), sex = VALUES(sex), body_set = VALUES(body_set), team_id = VALUES(team_id)");
+    $stmt->bind_param("sssdsii", $eventId, $deviceUuid, $name, $weight, $sex, $bodySet, $teamId);
     $stmt->execute();
 }
 
@@ -82,13 +84,13 @@ function drinkGrams(int $volumeMl, float $abv): float
 /**
  * All check-ins of an event (or of one device), oldest first.
  * @return list<array{id:int, device:?string, name:string, ts:int, drink_id:int, drink:string, img:?string,
- *                    volume_ml:int, abv:float, known:bool, grams:float, score:float, round_by:?string, has_photo:bool}>
+ *                    volume_ml:int, abv:float, known:bool, grams:float, round_by:?string, has_photo:bool}>
  */
 function drinkLoadCheckins(mysqli $conn, string $eventId, ?string $deviceUuid = null): array
 {
     $sql = "
         SELECT c.id, c.device_uuid, c.name, UNIX_TIMESTAMP(c.created_at) AS ts, c.drink_id, d.name AS drink,
-               d.image_path, COALESCE(c.volume_ml, d.volume_ml) AS volume_ml, COALESCE(c.abv, d.abv) AS abv, d.score_factor, c.round_by, c.upload_id
+               d.image_path, COALESCE(c.volume_ml, d.volume_ml) AS volume_ml, COALESCE(c.abv, d.abv) AS abv, c.round_by, c.upload_id
         FROM checkins c JOIN drinks d ON d.id = c.drink_id
         WHERE c.event_uuid = ?" . ($deviceUuid !== null ? " AND c.device_uuid = ?" : "") . "
         ORDER BY c.created_at ASC, c.id ASC";
@@ -102,7 +104,7 @@ function drinkLoadCheckins(mysqli $conn, string $eventId, ?string $deviceUuid = 
 
     $checkins = [];
     foreach ($stmt->get_result() as $row) {
-        // Old check-ins of drinks without amount/alcohol still count as points, but not for the BAC.
+        // Old check-ins of drinks without amount/alcohol count as drinks, but with 0 g until the organizer fills them in.
         $known = $row['volume_ml'] !== null && $row['abv'] !== null;
         $checkins[] = [
             'id' => (int) $row['id'],
@@ -116,7 +118,6 @@ function drinkLoadCheckins(mysqli $conn, string $eventId, ?string $deviceUuid = 
             'abv' => (float) $row['abv'],
             'known' => $known,
             'grams' => $known ? round(drinkGrams((int) $row['volume_ml'], (float) $row['abv']), 1) : 0.0,
-            'score' => (float) $row['score_factor'],
             'round_by' => $row['round_by'],
             'has_photo' => $row['upload_id'] !== null,
         ];
@@ -273,7 +274,6 @@ function drinkStats(array $drinks, string $deviceUuid): array
         'count' => $count,
         'grams' => round($grams, 1),
         'volume_l' => round(array_sum(array_column($drinks, 'volume_ml')) / 1000, 2),
-        'points' => array_sum(array_column($drinks, 'score')),
         'duration_min' => intdiv($span, 60),
         // drinks per hour only makes sense after a while
         'per_hour' => $span >= 1800 ? round($count / ($span / 3600), 1) : null,
@@ -345,74 +345,141 @@ function drinkBadges(array $drinks, array $sim, array $extra): array
     ], $defs);
 }
 
-/**
- * Ranking of all guests and teams by points (sum of the drinks' score factors).
- * With $mergeByDevice the check-ins of a device count together, otherwise every name counts separately.
- */
-function drinkBoard(mysqli $conn, string $eventId, bool $mergeByDevice = true, ?int $now = null): array
+/** Names are compared case-insensitively and without extra spaces ("lukas " = "Lukas"). */
+function drinkNameKey(string $name): string
 {
-    $now ??= time();
-    $profiles = drinkLoadProfiles($conn, $eventId);
+    return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $name) ?? ''));
+}
+
+/** Ranking of all guests and teams; see drinkRank(). */
+function drinkBoard(mysqli $conn, string $eventId, bool $mergeByDevice = true, ?int $now = null, string $rankBy = 'grams'): array
+{
+    return drinkRank(drinkLoadCheckins($conn, $eventId), drinkLoadProfiles($conn, $eventId), $mergeByDevice, $now ?? time(), $rankBy);
+}
+
+/**
+ * Groups check-ins into people and ranks them and their teams by pure alcohol in grams or by the
+ * highest estimated BAC ($rankBy = 'peak'); teams by their members' average, so big teams don't win
+ * just by size.
+ *
+ * Guests often show up twice: the same name on a second phone or browser, or a device that was
+ * renamed. With $mergeByDevice the check-ins of one device and of one name count together (both
+ * links at once), otherwise every name counts separately.
+ *
+ * @param array<string, array> $profiles by device, see drinkLoadProfiles()
+ */
+function drinkRank(array $checkins, array $profiles, bool $mergeByDevice, int $now, string $rankBy = 'grams'): array
+{
+    // A device always is one person: its current profile name counts, not the name stored with old
+    // check-ins. So renaming moves all its drinks along, and the old name is free for someone else.
+    $nameOf = static function (array $c) use ($profiles, $mergeByDevice): string {
+        $profileName = $c['device'] !== null ? (string) ($profiles[$c['device']]['name'] ?? '') : '';
+        return $mergeByDevice && $profileName !== '' ? $profileName : $c['name'];
+    };
+
+    // Union-find over "d:<device>" and "n:<name>" nodes: one group per person.
+    $parent = [];
+    $find = static function (string $x) use (&$parent): string {
+        while ($parent[$x] !== $x) {
+            $x = $parent[$x] = $parent[$parent[$x]];
+        }
+        return $x;
+    };
+    $nodesOf = [];
+    foreach ($checkins as $i => $c) {
+        $nodes = [];
+        $name = $nameOf($c);
+        if ($name !== '') {
+            $nodes[] = 'n:' . drinkNameKey($name);
+        }
+        if ($mergeByDevice && $c['device'] !== null) {
+            $nodes[] = 'd:' . $c['device'];
+        }
+        foreach ($nodes as $n) {
+            $parent[$n] ??= $n;
+        }
+        for ($j = 1; $j < count($nodes); $j++) {
+            $parent[$find($nodes[$j])] = $find($nodes[0]);
+        }
+        $nodesOf[$i] = $nodes;
+    }
 
     $groups = [];
-    foreach (drinkLoadCheckins($conn, $eventId) as $c) {
-        $key = $mergeByDevice ? ($c['device'] ?? 'name:' . $c['name']) : 'name:' . mb_strtolower($c['name']);
-        if (!$mergeByDevice && $c['name'] === '') {
-            continue;
+    foreach ($checkins as $i => $c) {
+        if (!$nodesOf[$i]) {
+            continue;  // neither name nor device: nobody to credit
         }
-        $groups[$key] ??= ['device' => null, 'name' => '', 'drinks' => []];
-        $groups[$key]['drinks'][] = $c;
+        $root = $find($nodesOf[$i][0]);
+        $groups[$root] ??= ['drinks' => [], 'devices' => [], 'name' => ''];
+        $groups[$root]['drinks'][] = $c;
         if ($c['device'] !== null) {
-            $groups[$key]['device'] = $c['device'];
+            $groups[$root]['devices'][$c['device']] = ($groups[$root]['devices'][$c['device']] ?? 0) + 1;
         }
-        if ($c['name'] !== '') {
-            $groups[$key]['name'] = $c['name'];
+        if ($nameOf($c) !== '') {
+            $groups[$root]['name'] = $nameOf($c);  // latest name used
         }
     }
 
     $people = [];
     foreach ($groups as $key => $g) {
-        $profile = $profiles[$g['device'] ?? ''] ?? drinkDefaultProfile();
+        arsort($g['devices']);
+        $devices = array_keys($g['devices']);
+        $primary = $devices[0] ?? null;
+        $profile = $profiles[$primary ?? ''] ?? drinkDefaultProfile();
+        // The BAC needs weight and sex: take them from whichever of the person's devices has them.
+        foreach ($devices as $d) {
+            if (!empty($profiles[$d]['body_set'])) {
+                $profile = ['team' => $profile['team'] ?? null, 'name' => $profile['name']] + $profiles[$d];
+                break;
+            }
+        }
         $name = $mergeByDevice && $profile['name'] !== '' ? $profile['name'] : $g['name'];
         $sim = simulateBac($g['drinks'], $profile, $now, false);
         $details = [];
         foreach ($g['drinks'] as $d) {
-            $details[$d['drink']] ??= ['drink' => $d['drink'], 'img' => $d['img'], 'qty' => 0];
+            $details[$d['drink']] ??= ['drink' => $d['drink'], 'img' => $d['img'] ?? null, 'qty' => 0];
             $details[$d['drink']]['qty']++;
         }
         usort($details, static fn ($a, $b) => $b['qty'] <=> $a['qty']);
         $people[] = [
             'key' => (string) $key,
-            'device' => $g['device'],
+            'device' => $primary,
+            'devices' => $devices,
             'name' => $name !== '' ? $name : 'Anonym',
-            'team' => $profile['team'],
-            'points' => array_sum(array_column($g['drinks'], 'score')),
+            'team' => $profile['team'] ?? null,
             'drinks' => count($g['drinks']),
+            'grams' => round(array_sum(array_column($g['drinks'], 'grams')), 1),
             'bac' => $sim['current'],
             'peak' => $sim['peak']['value'] ?? 0.0,
+            'body_set' => !empty($profile['body_set']),
             'details' => $details,
         ];
     }
-    usort($people, static fn ($a, $b) => [$b['points'], $b['drinks']] <=> [$a['points'], $a['drinks']]);
+    $metric = $rankBy === 'peak' ? 'peak' : 'grams';
+    usort($people, static fn ($a, $b) => [$b[$metric], $b['grams'], $b['drinks']] <=> [$a[$metric], $a['grams'], $a['drinks']]);
 
     $teams = [];
     foreach ($people as $p) {
         if ($p['team'] === null) {
             continue;
         }
-        $teams[$p['team']] ??= ['name' => $p['team'], 'members' => 0, 'points' => 0.0, 'drinks' => 0, 'bac_sum' => 0.0];
+        $teams[$p['team']] ??= ['name' => $p['team'], 'members' => 0, 'grams' => 0.0, 'drinks' => 0, 'bac_sum' => 0.0, 'peak_sum' => 0.0];
         $teams[$p['team']]['members']++;
-        $teams[$p['team']]['points'] += $p['points'];
+        $teams[$p['team']]['grams'] += $p['grams'];
         $teams[$p['team']]['drinks'] += $p['drinks'];
         $teams[$p['team']]['bac_sum'] += $p['bac'];
+        $teams[$p['team']]['peak_sum'] += $p['peak'];
     }
     $teams = array_values(array_map(static function ($t) {
-        $t['avg_points'] = round($t['points'] / $t['members'], 1);
+        $t['grams'] = round($t['grams'], 1);
+        $t['avg_grams'] = round($t['grams'] / $t['members'], 1);
         $t['avg_bac'] = round($t['bac_sum'] / $t['members'], 2);
-        unset($t['bac_sum']);
+        $t['avg_peak'] = round($t['peak_sum'] / $t['members'], 2);
+        unset($t['bac_sum'], $t['peak_sum']);
         return $t;
     }, $teams));
-    usort($teams, static fn ($a, $b) => [$b['points'], $b['drinks']] <=> [$a['points'], $a['drinks']]);
+    $teamMetric = $metric === 'peak' ? 'avg_peak' : 'avg_grams';
+    usort($teams, static fn ($a, $b) => [$b[$teamMetric], $b['grams']] <=> [$a[$teamMetric], $a['grams']]);
 
     return ['people' => $people, 'teams' => $teams];
 }
@@ -423,11 +490,11 @@ function drinkGuestRef(string $eventId, string $deviceUuid): string
     return substr(hash('sha256', $eventId . '|' . $deviceUuid), 0, 16);
 }
 
-/** Guests with a name who took part in the event: ref => ['device' => …, 'name' => …]. */
+/** Guests with a name who took part in the event: ref => ['device' => …, 'name' => …, 'ts' => last seen]. */
 function drinkGuests(mysqli $conn, string $eventId): array
 {
     $stmt = $conn->prepare("
-        SELECT device_uuid, name FROM (
+        SELECT device_uuid, name, UNIX_TIMESTAMP(ts) AS ts FROM (
             SELECT device_uuid, name, created_at AS ts FROM checkins WHERE event_uuid = ? AND device_uuid IS NOT NULL
             UNION ALL
             SELECT device_uuid, uploader_name, timestamp FROM uploads WHERE event_id = ? AND device_uuid IS NOT NULL
@@ -440,10 +507,81 @@ function drinkGuests(mysqli $conn, string $eventId): array
     $guests = [];
     foreach ($stmt->get_result() as $row) {
         // newest name wins
-        $guests[drinkGuestRef($eventId, $row['device_uuid'])] = ['device' => $row['device_uuid'], 'name' => $row['name']];
+        $guests[drinkGuestRef($eventId, $row['device_uuid'])] = ['device' => $row['device_uuid'], 'name' => $row['name'], 'ts' => (int) $row['ts']];
     }
     uasort($guests, static fn ($a, $b) => strcasecmp($a['name'], $b['name']));
     return $guests;
+}
+
+/**
+ * Whom a guest can pick for a round: one entry per name (its newest device), without the guest
+ * themself, also not under the same name on another device.
+ * @return list<array{ref:string, name:string}>
+ */
+function drinkRoundCandidates(array $guests, string $deviceUuid, string $ownName): array
+{
+    $own = drinkNameKey($ownName);
+    $byName = [];
+    foreach ($guests as $ref => $g) {
+        $key = drinkNameKey($g['name']);
+        if ($g['device'] === $deviceUuid || $key === $own || ($byName[$key]['ts'] ?? PHP_INT_MIN) > $g['ts']) {
+            continue;
+        }
+        $byName[$key] = ['ref' => (string) $ref, 'name' => $g['name'], 'ts' => $g['ts']];
+    }
+    uasort($byName, static fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+    return array_values(array_map(static fn ($g) => ['ref' => $g['ref'], 'name' => $g['name']], $byName));
+}
+
+const DEVICE_LINK_TTL = 600;  // seconds a code to continue in another browser stays valid
+const DEVICE_LINK_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';  // no 0/O, 1/I
+
+/** Upper case, without spaces and dashes – guests may type the code as they like. */
+function drinkNormalizeLinkCode(string $code): string
+{
+    return preg_replace('/[^A-Z0-9]/', '', strtoupper($code)) ?? '';
+}
+
+/**
+ * One-time code (8 characters, ~40 bits) with which a guest continues as the same person in another
+ * browser or on another phone. Only its hash is stored; it expires after DEVICE_LINK_TTL.
+ */
+function drinkCreateLinkCode(mysqli $conn, string $eventId, string $deviceUuid): string
+{
+    $code = '';
+    for ($i = 0; $i < 8; $i++) {
+        $code .= DEVICE_LINK_ALPHABET[random_int(0, strlen(DEVICE_LINK_ALPHABET) - 1)];
+    }
+    $del = $conn->prepare("DELETE FROM device_link_codes WHERE expires_at < NOW() OR (event_uuid = ? AND device_uuid = ?)");
+    $del->bind_param("ss", $eventId, $deviceUuid);
+    $del->execute();
+    $hash = hash('sha256', $code);
+    $ttl = DEVICE_LINK_TTL;
+    $ins = $conn->prepare("INSERT INTO device_link_codes (code_hash, event_uuid, device_uuid, expires_at) VALUES (?, ?, ?, NOW() + INTERVAL ? SECOND)");
+    $ins->bind_param("sssi", $hash, $eventId, $deviceUuid, $ttl);
+    $ins->execute();
+    return substr($code, 0, 4) . '-' . substr($code, 4);
+}
+
+/** Redeems a link code once; returns the device id it belongs to, or null. */
+function drinkRedeemLinkCode(mysqli $conn, string $eventId, string $code): ?string
+{
+    $code = drinkNormalizeLinkCode($code);
+    if (strlen($code) !== 8) {
+        return null;
+    }
+    $hash = hash('sha256', $code);
+    $sel = $conn->prepare("SELECT device_uuid FROM device_link_codes WHERE code_hash = ? AND event_uuid = ? AND expires_at >= NOW()");
+    $sel->bind_param("ss", $hash, $eventId);
+    $sel->execute();
+    $row = $sel->get_result()->fetch_assoc();
+    if (!$row) {
+        return null;
+    }
+    $del = $conn->prepare("DELETE FROM device_link_codes WHERE code_hash = ?");
+    $del->bind_param("s", $hash);
+    $del->execute();
+    return $del->affected_rows > 0 ? (string) $row['device_uuid'] : null;  // a parallel request already used it
 }
 
 function isDeviceBlocked(mysqli $conn, string $eventId, string $deviceUuid): bool
@@ -477,7 +615,7 @@ function drinkCheckin(mysqli $conn, string $eventId, string $deviceUuid, string 
     $volumeMl ??= $defaults['volume_ml'] !== null ? (int) $defaults['volume_ml'] : null;
     $abv ??= $defaults['abv'] !== null ? (float) $defaults['abv'] : null;
     $volumeMl = $volumeMl !== null ? max(1, min(3000, $volumeMl)) : null;
-    $abv = $abv !== null ? max(0.0, min(96.0, $abv)) : null;
+    $abv = $abv !== null ? round(max(0.0, min(96.0, $abv)), 1) : null;
 
     $recipients = [];
     if ($forSelf) {
@@ -500,6 +638,75 @@ function drinkCheckin(mysqli $conn, string $eventId, string $deviceUuid, string 
         $insert->execute();
     }
     return count($recipients);
+}
+
+/**
+ * New time of a check-in from "HH:MM": the date is kept, but a time more than 12 hours away moves
+ * to the neighbouring day (a drink at 00:30 of a party that started at 20:00). Never in the future.
+ */
+function drinkResolveTime(int $originalTs, string $hhmm, int $now): ?int
+{
+    if (!preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $hhmm, $m)) {
+        return null;
+    }
+    $tz = new DateTimeZone(APP_TIMEZONE);
+    $ts = (new DateTimeImmutable("@$originalTs"))->setTimezone($tz)->setTime((int) $m[1], (int) $m[2])->getTimestamp();
+    if ($ts - $originalTs > 12 * 3600) {
+        $ts -= 86400;
+    } elseif ($originalTs - $ts > 12 * 3600) {
+        $ts += 86400;
+    }
+    return $ts <= $now ? $ts : null;
+}
+
+/**
+ * Lets a guest correct one of their own check-ins (also one given to them in a round): drink,
+ * amount, alcohol and time. Returns an error message or null on success.
+ */
+function drinkUpdateCheckin(mysqli $conn, string $eventId, string $deviceUuid, int $id, int $drinkId,
+    int $volumeMl, float $abv, string $time, int $now): ?string
+{
+    $stmt = $conn->prepare("SELECT drink_id, upload_id, UNIX_TIMESTAMP(created_at) AS ts FROM checkins WHERE id = ? AND event_uuid = ? AND device_uuid = ?");
+    $stmt->bind_param("iss", $id, $eventId, $deviceUuid);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    if (!$row) {
+        return 'Diesen Eintrag gibt es nicht (mehr).';
+    }
+    // A drink taken off the menu can stay, but nobody can switch to one.
+    if ($drinkId !== (int) $row['drink_id'] && drinkDefaults($conn, $eventId, $drinkId) === null) {
+        return 'Dieses Getränk gibt es hier nicht.';
+    }
+    $ts = $time === '' ? (int) $row['ts'] : drinkResolveTime((int) $row['ts'], $time, $now);
+    if ($ts === null) {
+        return 'Die Uhrzeit liegt in der Zukunft.';
+    }
+    $volumeMl = max(1, min(3000, $volumeMl));
+    $abv = round(max(0.0, min(96.0, $abv)), 1);
+
+    $upd = $conn->prepare("UPDATE checkins SET drink_id = ?, volume_ml = ?, abv = ?, created_at = FROM_UNIXTIME(?) WHERE id = ?");
+    $upd->bind_param("iidii", $drinkId, $volumeMl, $abv, $ts, $id);
+    $upd->execute();
+    if ($row['upload_id'] !== null) {
+        // keeps the slideshow caption in line with the check-in
+        $photo = $conn->prepare("UPDATE uploads SET drink_id = ? WHERE id = ? AND event_id = ?");
+        $photo->bind_param("iis", $drinkId, $row['upload_id'], $eventId);
+        $photo->execute();
+    }
+    return null;
+}
+
+/** Drinks a check-in can be switched to, for the edit form. */
+function drinkMenu(mysqli $conn, string $eventId): array
+{
+    $stmt = $conn->prepare("SELECT id, name, volume_ml, abv FROM drinks WHERE event_uuid = ? AND deleted_at IS NULL ORDER BY id");
+    $stmt->bind_param("s", $eventId);
+    $stmt->execute();
+    return array_map(static fn ($d) => [
+        'id' => (int) $d['id'], 'name' => $d['name'],
+        'volume_ml' => $d['volume_ml'] !== null ? (int) $d['volume_ml'] : null,
+        'abv' => $d['abv'] !== null ? (float) $d['abv'] : null,
+    ], $stmt->get_result()->fetch_all(MYSQLI_ASSOC));
 }
 
 /** @return list<array{id:int, name:string, members:int}> */
@@ -528,21 +735,21 @@ function drinkCreateTeam(mysqli $conn, string $eventId, string $name): ?int
     return (int) $conn->insert_id;
 }
 
-/** Quick-add templates for the drink menu: name, ml, Vol-%, points factor. */
+/** Quick-add templates for the drink menu: name, ml, Vol-%. */
 const DRINK_TEMPLATES = [
-    ['Bier', 500, 5.0, 1.0],
-    ['Helles', 500, 5.0, 1.0],
-    ['Weißbier', 500, 5.4, 1.0],
-    ['Radler', 500, 2.5, 0.5],
-    ['Maß', 1000, 5.5, 2.0],
-    ['Weißwein', 200, 12.0, 1.0],
-    ['Rotwein', 200, 13.0, 1.0],
-    ['Sekt', 100, 11.0, 1.0],
-    ['Aperol Spritz', 250, 8.0, 1.0],
-    ['Gin Tonic', 250, 8.0, 1.5],
-    ['Cuba Libre', 250, 8.0, 1.5],
-    ['Shot', 20, 38.0, 1.0],
-    ['Jägermeister', 20, 35.0, 1.0],
-    ['Alkoholfreies Bier', 500, 0.5, 0.5],
-    ['Wasser', 300, 0.0, 0.0],
+    ['Bier', 500, 5.0],
+    ['Helles', 500, 5.0],
+    ['Weißbier', 500, 5.4],
+    ['Radler', 500, 2.5],
+    ['Maß', 1000, 5.5],
+    ['Weißwein', 200, 12.0],
+    ['Rotwein', 200, 13.0],
+    ['Sekt', 100, 11.0],
+    ['Aperol Spritz', 250, 8.0],
+    ['Gin Tonic', 250, 8.0],
+    ['Cuba Libre', 250, 8.0],
+    ['Shot', 20, 38.0],
+    ['Jägermeister', 20, 35.0],
+    ['Alkoholfreies Bier', 500, 0.5],
+    ['Wasser', 300, 0.0],
 ];

@@ -38,12 +38,23 @@ function renderGuestCommon(string $eventId): void
     const Guest = {
         eventId: <?php echo json_encode($eventId); ?>,
         deviceId() {
-            let uuid = localStorage.getItem('fotobox_device_uuid');
-            if (!uuid) {
-                uuid = 'dev_' + Date.now().toString(36) + Math.random().toString(36).substr(2);
-                localStorage.setItem('fotobox_device_uuid', uuid);
-            }
+            // A cookie backs up localStorage, so a browser that clears one still keeps the guest's person.
+            const fromCookie = (document.cookie.match(/(?:^|; )picdrop_device=([A-Za-z0-9_-]{8,64})/) || [])[1];
+            let uuid = localStorage.getItem('fotobox_device_uuid') || fromCookie;
+            if (!uuid) uuid = 'dev_' + Date.now().toString(36) + Math.random().toString(36).substr(2);
+            Guest.setDevice(uuid);
             return uuid;
+        },
+        setDevice(uuid) {
+            localStorage.setItem('fotobox_device_uuid', uuid);
+            document.cookie = 'picdrop_device=' + uuid + '; max-age=31536000; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+        },
+        /** Takes over the device id of another browser with its one-time code. */
+        async linkDevice(code) {
+            const res = await Guest.api('link_device', { code });
+            Guest.setDevice(res.device_uuid);
+            if (res.name) Guest.setName(res.name);
+            return res;
         },
         name() {
             return (localStorage.getItem('party_user') || '').trim();
