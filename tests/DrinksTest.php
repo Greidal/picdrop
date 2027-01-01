@@ -219,6 +219,16 @@ final class DrinksTest extends TestCase
         $this->assertStringNotContainsString('O', DEVICE_LINK_ALPHABET);
     }
 
+    public function testDrinkIconFollowsGlassType(): void
+    {
+        require_once __DIR__ . '/../src/lib/guest_nav.php';
+        $this->assertSame('glass', drinkIconName(500, 5.4));
+        $this->assertSame('flute', drinkIconName(100, 11.0));
+        $this->assertSame('flute', drinkIconName(250, 8.0));
+        $this->assertSame('shot', drinkIconName(20, 38.0));
+        $this->assertSame('glass', drinkIconName(null, null));
+    }
+
     public function testWeightFromAnyDeviceOfThePersonIsUsed(): void
     {
         $checkins = [self::checkin('Tina', 'dev_1', 0), self::checkin('Tina', 'dev_1', 10), self::checkin('Tina', 'dev_2', 20)];

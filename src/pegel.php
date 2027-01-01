@@ -20,591 +20,522 @@ renderGuestCommon($eventId);
 ?>
 
 <style>
-    .container {
-        max-width: 560px;
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
     }
 
     .hero {
-        text-align: center;
-        padding: 22px 16px 18px;
-    }
-
-    .hero-label {
-        color: var(--text-muted);
-        font-size: 0.85rem;
-        text-transform: uppercase;
-        letter-spacing: 1px;
+        margin-top: 4px;
     }
 
     #bac-now {
-        font-size: 3.6rem;
-        font-weight: 800;
-        line-height: 1.1;
-        margin: 4px 0;
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin: 2px 0 4px;
+        font-weight: 700;
         font-variant-numeric: tabular-nums;
     }
 
+    #bac-now .num {
+        font-size: 4.5rem;
+        line-height: 1;
+        letter-spacing: -0.03em;
+        font-family: ui-rounded, -apple-system, system-ui, sans-serif;
+    }
+
+    #bac-now .unit {
+        font-size: 1.875rem;
+        color: var(--g-label2);
+    }
+
     #bac-sub {
-        color: #aaa;
-        font-size: 0.9rem;
-        min-height: 1.2em;
+        font-size: 0.9375rem;
+        color: var(--g-label2);
+        min-height: 1.3em;
     }
 
     .tiles {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
-        margin-top: 16px;
     }
 
     .tile {
-        background: #222;
-        border-radius: 12px;
-        padding: 10px 12px;
-        text-align: left;
+        background: var(--card-bg);
+        border-radius: 16px;
+        padding: 12px 14px;
+        min-width: 0;
     }
 
     .tile .k {
-        font-size: 0.75rem;
-        color: var(--text-muted);
+        font-size: 0.8125rem;
+        color: var(--g-label2);
     }
 
     .tile .v {
-        font-size: 1.25rem;
-        font-weight: bold;
+        font-size: 1.125rem;
+        font-weight: 700;
         margin-top: 2px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .card h3 {
-        margin-bottom: 12px;
-        font-size: 1.1rem;
-        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
     }
 
     #chart {
         width: 100%;
-        height: 210px;
+        height: 190px;
         display: block;
         touch-action: pan-y;
     }
 
     #chart text {
-        fill: #777;
-        font-size: 11px;
+        fill: rgba(235, 235, 245, 0.6);
+        font-size: 0.6875rem;
     }
 
     .chart-legend {
         display: flex;
         gap: 14px;
-        font-size: 0.75rem;
-        color: #888;
-        margin-top: 6px;
         flex-wrap: wrap;
+        margin-top: 6px;
+        font-size: 0.75rem;
+        color: var(--g-label2);
     }
 
-    .history {
+    .calc summary {
         list-style: none;
-        padding: 0;
-        margin: 14px 0 0;
     }
 
-    .history li {
+    .calc summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .calc .chev {
+        transition: transform 250ms cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    .calc[open] .chev {
+        transform: rotate(90deg);
+    }
+
+    .calc .body {
+        padding: 0 16px 14px;
+        font-size: 0.9375rem;
+        line-height: 1.45;
+        color: var(--g-label2);
+    }
+
+    .calc .body p {
+        margin: 0 0 8px;
+    }
+
+    .calc code {
+        color: #fff;
+        font-family: inherit;
+        font-weight: 600;
+    }
+
+    .section-head {
         display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 8px 0;
-        border-top: 1px solid #262626;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        padding: 0 4px;
+        margin-bottom: 8px;
     }
 
     .history .time {
-        color: #888;
-        font-size: 0.85rem;
-        width: 42px;
+        width: 44px;
         flex-shrink: 0;
+        font-size: 0.9375rem;
+        color: var(--g-label2);
         font-variant-numeric: tabular-nums;
     }
 
     .history .thumb {
         width: 36px;
         height: 36px;
-        border-radius: 8px;
-        object-fit: cover;
-        background: #000;
         flex-shrink: 0;
+        border-radius: 10px;
+        object-fit: cover;
+        background: var(--g-fill);
+        color: var(--g-tint);
         display: flex;
         align-items: center;
         justify-content: center;
     }
 
-    .history .what {
-        flex: 1;
-        min-width: 0;
+    .history .title {
+        font-weight: 500;
     }
 
-    .history .what small {
-        display: block;
+    .empty-state {
+        padding: 16px;
+        text-align: center;
+        color: var(--g-label2);
     }
 
     .stats-grid {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 8px;
+    }
+
+    .stats-grid .tile {
+        padding: 10px 12px;
     }
 
     .stats-grid .tile .v {
-        font-size: 1.1rem;
-    }
-
-    .badges {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-        gap: 8px;
-    }
-
-    .badge {
-        background: #222;
-        border-radius: 12px;
-        padding: 10px 6px;
-        text-align: center;
-        border: 1px solid #2c2c2c;
-    }
-
-    .badge .icon {
-        font-size: 1.8rem;
-    }
-
-    .badge .t {
-        overflow-wrap: anywhere;
-        font-size: 0.78rem;
-        font-weight: bold;
-        margin-top: 4px;
-    }
-
-    .badge .d {
-        font-size: 0.66rem;
-        color: #888;
-        margin-top: 2px;
-        line-height: 1.25;
-    }
-
-    .badge.locked {
-        opacity: 0.35;
-        filter: grayscale(1);
-    }
-
-    .badge.earned {
-        border-color: rgba(255, 0, 85, 0.5);
-        box-shadow: 0 0 10px rgba(255, 0, 85, 0.15);
-    }
-
-    .seg {
-        display: flex;
-        background: #222;
-        border-radius: 10px;
-        padding: 3px;
-        margin-bottom: 10px;
-    }
-
-    .seg button {
-        flex: 1;
-        background: none;
-        border: none;
-        color: #999;
-        padding: 8px;
-        border-radius: 8px;
-        font-weight: bold;
-        cursor: pointer;
-    }
-
-    .seg button.active {
-        background: #3a3a3a;
-        color: white;
-    }
-
-    .rank-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 8px 6px;
-        border-bottom: 1px solid #262626;
-        border-radius: 8px;
-    }
-
-    .rank-row.me {
-        background: rgba(255, 0, 85, 0.12);
-    }
-
-    .rank-row .pos {
-        width: 28px;
-        color: #777;
-        font-weight: bold;
-    }
-
-    .rank-row .nm {
-        flex: 1;
-        min-width: 0;
+        font-size: 1.0625rem;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
-    .rank-row .pts {
-        background: var(--primary);
-        border-radius: 10px;
-        padding: 1px 9px;
-        font-weight: bold;
-        font-size: 0.9rem;
+    #metric .g-chip.on {
+        background: #fff;
+        color: #000;
     }
 
-    .story-card {
+    .badges {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        gap: 8px;
+    }
+
+    .badge {
+        background: var(--card-bg);
+        border-radius: 16px;
+        padding: 12px 6px;
+        text-align: center;
+    }
+
+    .badge .icon {
+        font-size: 1.875rem;
+    }
+
+    .badge .t {
+        overflow-wrap: anywhere;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        margin-top: 4px;
+    }
+
+    .badge .d {
+        font-size: 0.6875rem;
+        line-height: 1.25;
+        color: var(--g-label2);
+        margin-top: 2px;
+    }
+
+    .badge.locked {
+        opacity: 0.4;
+        filter: grayscale(1);
+    }
+
+    .badge.earned {
+        box-shadow: inset 0 0 0 1.5px rgba(255, 107, 142, 0.55);
+    }
+
+    .story-icon {
+        width: 40px;
+        height: 40px;
+        flex-shrink: 0;
+        border-radius: 12px;
+        background: rgba(255, 79, 123, 0.16);
+        color: var(--g-tint);
         display: flex;
         align-items: center;
-        gap: 14px;
-        background: linear-gradient(135deg, #ff0055 0%, #7b2ff7 100%);
-        border: none;
-        color: white;
-    }
-
-    .story-card:hover {
-        color: white;
-    }
-
-    .story-card .big {
-        font-size: 2rem;
+        justify-content: center;
     }
 
     .profile-row {
         display: flex;
         align-items: center;
-        gap: 10px;
-        margin-bottom: 14px;
-    }
-
-    .profile-row > label:first-child {
-        width: 80px;
-        flex-shrink: 0;
-    }
-
-    .profile-row input,
-    .profile-row select {
-        margin: 0;
-    }
-
-    .sex-toggle {
-        display: flex;
-        gap: 6px;
-    }
-
-    .sex-toggle button {
-        background: #222;
-        border: 1px solid #3a3a3a;
-        color: #ccc;
-        border-radius: 20px;
-        padding: 8px 14px;
-        cursor: pointer;
-    }
-
-    .sex-toggle button.active {
-        border-color: var(--primary);
-        color: white;
-        background: rgba(255, 0, 85, 0.15);
-    }
-
-    .disclaimer {
-        font-size: 0.75rem;
-        color: #777;
-        text-align: center;
-        margin: 4px 10px 30px;
-        line-height: 1.4;
-    }
-
-    .empty-state {
-        text-align: center;
-        color: #888;
-        padding: 10px 0;
-    }
-
-    .profile-warning {
-        display: flex;
-        align-items: center;
         gap: 12px;
-        border-color: #ffb000;
-        background: rgba(255, 176, 0, 0.08);
-    }
-
-    .profile-warning p {
-        margin: 0;
-        flex: 1;
-        font-size: 0.9rem;
-        line-height: 1.35;
-    }
-
-    #bac-basis {
-        color: #888;
-        font-size: 0.8rem;
-        margin-top: 6px;
-    }
-
-    .calc {
-        margin-top: 14px;
-        text-align: left;
-        font-size: 0.85rem;
-        color: #bbb;
-    }
-
-    .calc summary {
-        cursor: pointer;
-        color: #ddd;
-        font-weight: 600;
-    }
-
-    .calc p {
-        margin: 8px 0 0;
-        line-height: 1.45;
-    }
-
-    .calc code {
-        color: white;
-        font-family: inherit;
-        font-weight: bold;
-    }
-
-    .history .actions {
-        display: flex;
-        gap: 2px;
-        flex-shrink: 0;
-    }
-
-    /* Edit sheet (same look as the check-in sheet on the start page) */
-    .sheet-backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.7);
-        z-index: 1500;
-        display: flex;
-        align-items: flex-end;
-        justify-content: center;
-        backdrop-filter: blur(4px);
-    }
-
-    .sheet {
-        background: #1a1a1a;
-        width: 100%;
-        max-width: 520px;
-        max-height: 92vh;
-        overflow-y: auto;
-        border-radius: 20px 20px 0 0;
-        border: 1px solid #333;
-        border-bottom: none;
-        padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+        min-height: 52px;
+        padding: 8px 16px;
         box-sizing: border-box;
     }
 
-    .sheet h2 {
-        margin: 0 0 4px;
-        font-size: 1.3rem;
+    .profile-row > label:first-child,
+    .profile-row > .k {
+        width: 76px;
+        flex-shrink: 0;
+        font-size: 1.0625rem;
+        color: #fff;
     }
 
-    .sheet-label {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        margin: 16px 0 6px;
-        font-size: 0.9rem;
-        color: #aaa;
+    .profile-row .g-field {
+        background: transparent;
+        padding: 8px 0;
     }
 
-    .sheet-label output {
-        color: white;
-        font-weight: bold;
+    .profile-row select.g-field {
+        appearance: auto;
     }
 
-    .sheet select,
-    .sheet input[type=time] {
-        margin: 0;
+    #p-weight-out {
+        width: 60px;
+        flex-shrink: 0;
+        text-align: right;
+        font-weight: 600;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
     }
 
-    .abv-row {
+    .profile-row .g-seg {
+        flex: 1;
+        background: var(--g-fill);
+    }
+
+    .disclaimer {
+        margin: 24px 8px 8px;
+        font-size: 0.75rem;
+        line-height: 1.4;
+        text-align: center;
+        color: var(--g-label2);
+    }
+
+    /* Ranking */
+    .rank-row {
+        cursor: default;
+    }
+
+    .rank-row.me {
+        background: rgba(255, 79, 123, 0.12);
+    }
+
+    .rank-row .pos {
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0;
+        border-radius: 14px;
+        background: var(--g-fill);
         display: flex;
         align-items: center;
-        gap: 8px;
+        justify-content: center;
+        font-size: 0.9375rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
     }
 
-    .abv-row input {
-        flex: 1;
-        margin: 0;
+    .rank-row .pos.first {
+        background: #ffd60a;
+        color: #000;
     }
 
-    .step-btn {
-        width: 38px;
-        height: 38px;
-        flex-shrink: 0;
-        border-radius: 50%;
-        border: 1px solid #3a3a3a;
-        background: #222;
-        color: white;
-        font-size: 1.1rem;
-        cursor: pointer;
-    }
-
-    .sheet-actions {
-        display: grid;
-        grid-template-columns: 1fr 2fr;
-        gap: 10px;
-        margin-top: 22px;
-    }
-
-    .sheet-actions .btn {
-        max-width: none;
-        width: 100%;
-        margin: 0;
+    .rank-row .val {
+        font-size: 1.0625rem;
+        font-weight: 600;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
     }
 </style>
 
 <div class="container">
-    <div style="display:flex; gap:10px; margin-bottom:14px;">
-        <a href="index.php?event=<?php echo e(urlencode($eventId)); ?>" class="btn btn-secondary btn-small">🔙 Zurück</a>
-        <a href="index.php?event=<?php echo e(urlencode($eventId)); ?>#drink" class="btn btn-secondary btn-small">🍺 Getränk einchecken</a>
-    </div>
-    <div class="card profile-warning hidden" id="profile-warning">
-        <span style="font-size:1.6rem;">⚖️</span>
-        <p><strong>Dein Pegel ist noch geraten.</strong> Bis du Gewicht und Geschlecht einstellst, rechnen wir mit 75 kg, männlich.</p>
-        <a href="#profile" class="btn btn-primary btn-small btn-inline">Einstellen</a>
-    </div>
+    <div id="view-pegel">
+        <h1 class="sr-only">Mein Pegel</h1>
+        <div class="hero">
+            <div class="g-eyebrow">Geschätzt · jetzt</div>
+            <div id="bac-now"><span class="num">–</span></div>
+            <div id="bac-sub">Lade …</div>
+        </div>
 
-    <div class="card hero">
-        <div class="hero-label">Geschätzter Pegel</div>
-        <div id="bac-now">–</div>
-        <div id="bac-sub">Lade …</div>
-        <div class="tiles">
+        <div class="g-banner g-section hidden" id="profile-warning">
+            <?php echo guestIcon('warning', 22); ?>
+            <p><strong>Dein Pegel ist noch geraten.</strong> Bis du Gewicht und Geschlecht einstellst, rechnen wir mit 75 kg, männlich.</p>
+            <a href="#profile">Eintragen</a>
+        </div>
+
+        <div class="g-card g-section">
+            <svg id="chart" viewBox="0 0 520 190" role="img" aria-label="Promille-Verlauf"></svg>
+            <div class="chart-legend">
+                <span><span style="color:#ff4f7b">━</span> bisher</span>
+                <span><span style="color:#ff4f7b">┅</span> Prognose</span>
+                <span><span style="color:var(--g-orange)">┅</span> 0,5 ‰</span>
+            </div>
+        </div>
+
+        <div class="tiles" style="margin-top:10px;">
             <div class="tile">
-                <div class="k">🚗 Vielleicht unter 0,5 ‰ ab</div>
+                <div class="k">Vielleicht unter 0,5 ‰ ab</div>
                 <div class="v" id="t-limit">–</div>
             </div>
             <div class="tile">
-                <div class="k">💧 Vielleicht nüchtern ab</div>
+                <div class="k">Vielleicht nüchtern ab</div>
                 <div class="v" id="t-sober">–</div>
             </div>
         </div>
-        <div id="bac-basis"></div>
-        <details class="calc">
-            <summary>So rechnen wir</summary>
-            <p>Jedes Getränk zählt mit seinem reinen Alkohol: <code>Menge × Vol-% × 0,8 g/ml</code>.
-                Etwa <span id="c-deficit"></span> davon kommen nie im Blut an, der Rest wird über <span id="c-absorb"></span> Minuten aufgenommen.</p>
-            <p>Verteilt wird der Alkohol auf dein Körperwasser: <code id="c-water"></code>.
-                So ergeben 10 g Alkohol bei dir etwa <code id="c-per10"></code>.</p>
-            <p>Dein Körper baut pro Stunde etwa <code id="c-elim"></code> ab. Deshalb liegt jemand, der gleich viel, aber langsamer getrunken hat, niedriger.</p>
-            <p>Leichtere Menschen und Frauen (weniger Körperwasser) haben bei gleicher Menge deutlich höhere Werte. Stimmen Menge und Vol-% in deinen Einträgen nicht, stimmt auch der Pegel nicht – du kannst sie unten antippen und korrigieren.</p>
+
+        <details class="calc g-list" style="margin-top:10px;">
+            <summary class="g-row press">
+                <span class="main"><span class="title">So rechnen wir</span><span class="sub" id="bac-basis"></span></span>
+                <span class="chev"><?php echo guestIcon('chevron', 14); ?></span>
+            </summary>
+            <div class="body">
+                <p>Jedes Getränk zählt mit seinem reinen Alkohol: <code>Menge × Vol-% × 0,8 g/ml</code>.
+                    Etwa <span id="c-deficit"></span> davon kommen nie im Blut an, der Rest wird über <span id="c-absorb"></span> Minuten aufgenommen.</p>
+                <p>Verteilt wird der Alkohol auf dein Körperwasser: <code id="c-water"></code>.
+                    So ergeben 10 g Alkohol bei dir etwa <code id="c-per10"></code>.</p>
+                <p>Dein Körper baut pro Stunde etwa <code id="c-elim"></code> ab. Deshalb liegt jemand, der gleich viel, aber langsamer getrunken hat, niedriger.</p>
+                <p style="margin:0">Leichtere Menschen und Frauen (weniger Körperwasser) haben bei gleicher Menge deutlich höhere Werte. Stimmen Menge und Vol-% in deinen Einträgen nicht, stimmt auch der Pegel nicht – tippe sie unten an, um sie zu korrigieren.</p>
+            </div>
         </details>
-    </div>
 
-    <div class="card">
-        <h3>📈 Verlauf & Prognose</h3>
-        <svg id="chart" viewBox="0 0 520 210" role="img" aria-label="Promille-Verlauf"></svg>
-        <div class="chart-legend">
-            <span><span style="color:var(--primary)">━</span> bisher</span>
-            <span><span style="color:var(--primary)">┅</span> Prognose</span>
-            <span><span style="color:#ffb000">┅</span> 0,5 ‰</span>
-        </div>
-        <ul class="history" id="history"></ul>
-    </div>
-
-    <div class="card">
-        <h3>📊 Statistik</h3>
-        <div class="stats-grid" id="stats"></div>
-    </div>
-
-    <div class="card">
-        <h3>🏅 Abzeichen <small id="badge-count"></small></h3>
-        <div class="badges" id="badges"></div>
-    </div>
-
-    <div class="card">
-        <h3>🏆 Ranking</h3>
-        <div class="seg" role="tablist">
-            <button type="button" class="active" data-board="people" role="tab">Einzeln</button>
-            <button type="button" data-board="teams" role="tab">Teams</button>
-        </div>
-        <div id="board"></div>
-    </div>
-
-    <a class="card story-card" href="story.php?event=<?php echo e(urlencode($eventId)); ?>">
-        <span class="big">📲</span>
-        <span><strong>Dein Abend als Insta-Story</strong><br><small style="color:#fde;">Statistiken & Fotos als Bild zum Teilen</small></span>
-    </a>
-
-    <div class="card" id="profile">
-        <h3>⚙️ Für die Berechnung</h3>
-        <div class="profile-row">
-            <label for="p-name">Name</label>
-            <input type="text" id="p-name" maxlength="100" placeholder="Dein Name">
-        </div>
-        <div class="profile-row">
-            <label for="p-weight">Gewicht</label>
-            <input type="range" id="p-weight" min="40" max="150" step="1">
-            <output id="p-weight-out" style="width:64px; flex-shrink:0; text-align:right; font-weight:bold; white-space:nowrap;"></output>
-        </div>
-        <div class="profile-row">
-            <label>Geschlecht</label>
-            <div class="sex-toggle" id="p-sex">
-                <button type="button" data-sex="m">♂ männlich</button>
-                <button type="button" data-sex="f">♀ weiblich</button>
+        <div class="g-section">
+            <div class="section-head">
+                <h2 class="g-h2">Heute</h2>
+                <span class="g-foot">Antippen zum Ändern</span>
             </div>
+            <ul class="g-list history" id="history"></ul>
         </div>
-        <div class="profile-row">
-            <label for="p-team">Team</label>
-            <select id="p-team"></select>
+
+        <div class="g-section">
+            <div class="section-head">
+                <h2 class="g-h2">Statistik</h2>
+            </div>
+            <div class="stats-grid" id="stats"></div>
         </div>
-        <div class="profile-row">
-            <span style="width:80px; flex-shrink:0;">Anderes Gerät</span>
-            <span style="flex:1; min-width:0;">
-                <button type="button" class="btn btn-secondary btn-small btn-inline" id="link-show">Code anzeigen</button>
-                <span id="link-box" class="hidden">
-                    <strong id="link-code" style="display:block; font-size:1.5rem; letter-spacing:0.08em; font-variant-numeric:tabular-nums;"></strong>
-                    <small style="color:#888;">Im anderen Browser oder auf dem anderen Handy unter „Mit Code weitermachen“ eingeben. Gilt 10 Minuten und nur einmal.</small>
-                </span>
+
+        <div class="g-section">
+            <div class="section-head">
+                <h2 class="g-h2">Abzeichen</h2>
+                <span class="g-foot" id="badge-count"></span>
+            </div>
+            <div class="badges" id="badges"></div>
+        </div>
+
+        <a class="g-list g-section press" style="display:block" href="story.php?event=<?php echo e(urlencode($eventId)); ?>">
+            <span class="g-row">
+                <span class="story-icon"><?php echo guestIcon('photos', 22); ?></span>
+                <span class="main"><span class="title">Dein Abend als Story</span><span class="sub">Statistiken und Fotos als Bild zum Teilen</span></span>
+                <span class="chev"><?php echo guestIcon('chevron', 14); ?></span>
             </span>
+        </a>
+
+        <div class="g-section" id="profile">
+            <div class="section-head">
+                <h2 class="g-h2">Für die Berechnung</h2>
+            </div>
+            <div class="g-list">
+                <div class="profile-row">
+                    <label for="p-name">Name</label>
+                    <input type="text" id="p-name" class="g-field" maxlength="100" placeholder="Dein Name">
+                </div>
+                <div class="profile-row">
+                    <label for="p-weight">Gewicht</label>
+                    <input type="range" id="p-weight" class="g-range" min="40" max="150" step="1">
+                    <output id="p-weight-out" for="p-weight"></output>
+                </div>
+                <div class="profile-row">
+                    <span class="k" id="p-sex-label">Geschlecht</span>
+                    <div class="g-seg light" id="p-sex" role="group" aria-labelledby="p-sex-label">
+                        <button type="button" data-sex="m">männlich</button>
+                        <button type="button" data-sex="f">weiblich</button>
+                    </div>
+                </div>
+                <div class="profile-row">
+                    <label for="p-team">Team</label>
+                    <select id="p-team" class="g-field"></select>
+                </div>
+                <div class="profile-row">
+                    <span class="k">Anderes Gerät</span>
+                    <span style="flex:1; min-width:0;">
+                        <button type="button" class="g-btn-text" id="link-show" style="padding:6px 0;">Code anzeigen</button>
+                        <span id="link-box" class="hidden">
+                            <strong id="link-code" style="display:block; font-size:1.5rem; letter-spacing:0.08em; font-variant-numeric:tabular-nums;"></strong>
+                            <span class="g-foot">Im anderen Browser oder auf dem anderen Handy unter „Mit Code weitermachen“ eingeben. Gilt 10 Minuten und nur einmal.</span>
+                        </span>
+                    </span>
+                </div>
+                <div class="profile-row hidden" id="new-team-row">
+                    <label for="p-new-team">Neues Team</label>
+                    <input type="text" id="p-new-team" class="g-field" maxlength="40" placeholder="Teamname">
+                    <button type="button" class="g-btn-text" onclick="createTeam()">Gründen</button>
+                </div>
+            </div>
         </div>
-        <div class="profile-row hidden" id="new-team-row">
-            <label for="p-new-team">Neues Team</label>
-            <input type="text" id="p-new-team" maxlength="40" placeholder="Teamname">
-            <button type="button" class="btn btn-primary btn-inline" onclick="createTeam()">Gründen</button>
-        </div>
+
+        <p class="disclaimer">Alle Werte sind grobe Schätzungen nach der Widmark-Formel und können stark abweichen.
+            Verwende sie niemals, um zu entscheiden, ob du fahren kannst – im Zweifel: Taxi, Öffis oder Schlafen.</p>
     </div>
 
-    <div id="edit-sheet" class="sheet-backdrop hidden" onclick="if (event.target === this) closeEdit()">
-        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="e-title">
-            <h2 id="e-title">Eintrag ändern</h2>
-            <small class="muted" id="e-from"></small>
-            <label class="sheet-label" for="e-drink">Getränk</label>
-            <select id="e-drink"></select>
-            <label class="sheet-label" for="e-time">Uhrzeit</label>
-            <input type="time" id="e-time" required>
-            <label class="sheet-label" for="e-ml">Menge <output id="e-ml-out"></output></label>
-            <input type="range" id="e-ml" min="10" max="1500" step="10">
-            <label class="sheet-label" for="e-abv">Alkoholgehalt <output id="e-abv-out"></output></label>
-            <div class="abv-row">
-                <button type="button" class="step-btn" data-step="-0.1" aria-label="0,1 % weniger">−</button>
-                <input type="range" id="e-abv" min="0" max="80" step="0.1">
-                <button type="button" class="step-btn" data-step="0.1" aria-label="0,1 % mehr">+</button>
-            </div>
-            <div class="sheet-actions">
-                <button type="button" class="btn btn-secondary" onclick="closeEdit()">Abbrechen</button>
-                <button type="button" class="btn btn-primary" id="e-save" onclick="saveEdit()">Speichern</button>
-            </div>
+    <div id="view-rank" class="hidden">
+        <div class="g-eyebrow"><?php echo e($eventName); ?> · live</div>
+        <h1 class="g-title">Rangliste</h1>
+
+        <div class="g-seg g-section" role="tablist" aria-label="Ansicht">
+            <button type="button" class="active" data-board="people" role="tab" aria-selected="true">Personen</button>
+            <button type="button" data-board="teams" role="tab" aria-selected="false">Teams</button>
         </div>
+
+        <div style="margin-top:16px;">
+            <div id="metric-wrap" class="hidden" style="margin-bottom:8px;">
+                <div class="g-section-label" style="margin-bottom:8px;">Gewertet nach</div>
+                <div class="g-chips" id="metric" role="radiogroup" aria-label="Gewertet nach"></div>
+            </div>
+            <p class="g-foot" id="rank-hint" style="margin:0;"></p>
+        </div>
+
+        <div class="g-list g-section" id="board"></div>
+        <p class="g-foot" style="margin:10px 4px 0;">Gleicher Name auf zwei Handys zählt als eine Person.</p>
     </div>
 
-    <p class="disclaimer">Alle Werte sind grobe Schätzungen nach der Widmark-Formel und können stark abweichen.
-        Verwende sie niemals, um zu entscheiden, ob du fahren kannst – im Zweifel: Taxi, Öffis oder Schlafen. 🚕</p>
+    <div id="edit-sheet" class="g-sheet-backdrop hidden">
+        <div class="g-sheet" role="dialog" aria-modal="true" aria-labelledby="e-title">
+            <div class="g-sheet-drag">
+            <div class="g-grip"></div>
+            <div class="g-sheet-head">
+                <div>
+                    <h2 id="e-title">Eintrag ändern</h2>
+                    <div class="g-foot" id="e-from"></div>
+                </div>
+                <button type="button" class="g-close press" aria-label="Schließen" onclick="closeEdit()"><?php echo guestIcon('close', 14); ?></button>
+            </div>
+            </div>
+            <div class="g-stack">
+                <label class="g-section-label" for="e-drink">Getränk</label>
+                <select id="e-drink" class="g-field"></select>
+                <label class="g-section-label" for="e-time" style="margin-top:6px;">Uhrzeit</label>
+                <input type="time" id="e-time" class="g-field" required>
+            </div>
+            <div>
+                <div class="g-label-row">
+                    <label class="g-section-label" for="e-ml">Menge</label>
+                    <output id="e-ml-out" for="e-ml"></output>
+                </div>
+                <input type="range" class="g-range" id="e-ml" min="10" max="1500" step="10">
+            </div>
+            <div>
+                <div class="g-label-row">
+                    <span class="g-section-label" id="e-abv-label">Alkoholgehalt</span>
+                    <span class="g-foot">in 0,1-Schritten</span>
+                </div>
+                <div class="g-stepper" role="group" aria-labelledby="e-abv-label">
+                    <button type="button" class="step-btn press" data-step="-0.1" aria-label="0,1 % weniger"><?php echo guestIcon('minus', 18); ?></button>
+                    <output id="e-abv-out" aria-live="polite"></output>
+                    <button type="button" class="step-btn press" data-step="0.1" aria-label="0,1 % mehr"><?php echo guestIcon('plus', 18); ?></button>
+                </div>
+                <input type="hidden" id="e-abv">
+            </div>
+            <button type="button" class="g-btn g-btn-primary press" id="e-save" onclick="saveEdit()">Speichern</button>
+            <button type="button" class="g-btn-text danger" id="e-delete" onclick="deleteEntry()" style="align-self:center; margin-top:-8px;">Eintrag löschen</button>
+        </div>
+    </div>
 </div>
+
+<?php renderGuestTabs($eventId, true, true); ?>
 
 <script>
     let state = null;
     let boardTab = 'people';
+    let metric = null;
 
     async function load(action = 'state', fields = {}) {
         try {
@@ -622,11 +553,13 @@ renderGuestCommon($eventId);
         return node;
     }
 
+    const de = (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d });
+
     function bacColor(v) {
-        if (v >= 1.1) return '#ff4444';
-        if (v >= 0.5) return '#ffb000';
-        if (v > 0) return '#00ff88';
-        return '#ddd';
+        if (v >= 1.1) return '#ff453a';
+        if (v >= 0.5) return '#ff9f0a';
+        if (v > 0) return '#30d158';
+        return '#fff';
     }
 
     function relTime(unix) {
@@ -635,13 +568,25 @@ renderGuestCommon($eventId);
         return `in ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
     }
 
+    // --- Views: "Mein Pegel" / ranking (switched via #pegel / #rangliste, like the tab bar) ---
+    function showView() {
+        const rank = location.hash === '#rangliste';
+        document.getElementById('view-pegel').classList.toggle('hidden', rank);
+        document.getElementById('view-rank').classList.toggle('hidden', !rank);
+        Guest.setTab(rank ? 'rangliste' : 'pegel');
+        if (location.hash !== '#profile') window.scrollTo(0, 0);
+        if (state && !rank) drawChart();
+    }
+    window.addEventListener('hashchange', showView);
+    showView();
+
     function render() {
         const b = state.bac;
         const now = document.getElementById('bac-now');
-        now.textContent = Guest.formatBac(b.current);
-        now.style.color = bacColor(b.current);
+        now.replaceChildren(el('span', { class: 'num' }, Guest.formatBac(b.current).replace(' ‰', '')), el('span', { class: 'unit' }, '‰'));
+        now.firstChild.style.color = bacColor(b.current);
 
-        let sub = 'Noch nichts eingecheckt – Prost! 🍻';
+        let sub = 'Noch nichts eingecheckt – Prost!';
         if (b.peak) {
             const peakFuture = b.peak.ts > state.now;
             sub = (peakFuture ? 'Höchstwert erwartet ' : 'Höchstwert ') + Guest.formatBac(b.peak.value) + ' um ' + Guest.formatTime(b.peak.ts);
@@ -654,7 +599,6 @@ renderGuestCommon($eventId);
         document.getElementById('t-sober').title = b.sober_at ? relTime(b.sober_at) : '';
 
         const p = state.profile, c = state.calc;
-        const de = (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d });
         document.getElementById('profile-warning').classList.toggle('hidden', p.body_set);
         document.getElementById('bac-basis').textContent = `aus ${de(state.stats.grams, 0)} g Alkohol · ${de(p.weight_kg, 0)} kg · ${p.sex === 'f' ? 'weiblich' : 'männlich'}` + (p.body_set ? '' : ' (Standardwerte)');
         document.getElementById('c-deficit').textContent = de(c.deficit * 100, 0) + ' %';
@@ -676,7 +620,7 @@ renderGuestCommon($eventId);
         svg.replaceChildren();
         const series = state.bac.series;
         // Draw in CSS pixels so the labels aren't stretched on narrow screens.
-        const W = Math.max(280, Math.round(svg.getBoundingClientRect().width)), H = 210, L = 34, R = 8, T = 10, B = 24;
+        const W = Math.max(280, Math.round(svg.getBoundingClientRect().width)), H = 190, L = 34, R = 8, T = 10, B = 24;
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const NS = 'http://www.w3.org/2000/svg';
         const add = (tag, attrs, text) => {
@@ -702,36 +646,36 @@ renderGuestCommon($eventId);
         // grid + y labels
         const step = maxV > 2 ? 0.5 : (maxV > 1 ? 0.25 : 0.2);
         for (let v = 0; v <= maxV; v += step) {
-            add('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: '#262626' });
+            add('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: '#2c2c2e' });
             add('text', { x: L - 5, y: y(v) + 4, 'text-anchor': 'end' }, v.toLocaleString('de-DE', { maximumFractionDigits: 2 }));
         }
         // x labels every full hour
         const hour = 3600;
-        for (let t = Math.ceil(t0 / hour) * hour; t <= t1; t += hour * Math.ceil((t1 - t0) / hour / 7)) {
+        for (let t = Math.ceil(t0 / hour) * hour; t <= t1; t += hour * Math.ceil((t1 - t0) / hour / 6)) {
             add('text', { x: x(t), y: H - 6, 'text-anchor': 'middle' }, Guest.formatTime(t));
         }
         // 0.5 limit
-        add('line', { x1: L, x2: W - R, y1: y(state.limit), y2: y(state.limit), stroke: '#ffb000', 'stroke-dasharray': '4 4', 'stroke-width': 1 });
+        add('line', { x1: L, x2: W - R, y1: y(state.limit), y2: y(state.limit), stroke: '#ff9f0a', 'stroke-dasharray': '4 4', 'stroke-width': 1.5 });
 
         const past = series.filter((p) => p[0] <= state.now);
         const future = series.filter((p) => p[0] >= state.now);
         const path = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join(' ');
         if (past.length > 1) {
-            add('path', { d: path(past) + ` L${x(past[past.length - 1][0])} ${y(0)} L${x(past[0][0])} ${y(0)} Z`, fill: 'rgba(255,0,85,0.15)' });
-            add('path', { d: path(past), fill: 'none', stroke: '#ff0055', 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
+            add('path', { d: path(past) + ` L${x(past[past.length - 1][0])} ${y(0)} L${x(past[0][0])} ${y(0)} Z`, fill: 'rgba(255,79,123,0.14)' });
+            add('path', { d: path(past), fill: 'none', stroke: '#ff4f7b', 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
         }
         if (future.length > 1) {
-            add('path', { d: path(future), fill: 'none', stroke: '#ff0055', 'stroke-width': 2, 'stroke-dasharray': '5 5', opacity: 0.7 });
+            add('path', { d: path(future), fill: 'none', stroke: 'rgba(255,79,123,0.6)', 'stroke-width': 3, 'stroke-dasharray': '2 6', 'stroke-linecap': 'round' });
         }
         // now marker
         if (state.now >= t0 && state.now <= t1) {
-            add('line', { x1: x(state.now), x2: x(state.now), y1: T, y2: H - B, stroke: '#666', 'stroke-dasharray': '2 3' });
-            add('circle', { cx: x(state.now), cy: y(state.bac.current), r: 5, fill: bacColor(state.bac.current), stroke: '#111', 'stroke-width': 2 });
+            add('line', { x1: x(state.now), x2: x(state.now), y1: T, y2: H - B, stroke: 'rgba(235,235,245,0.3)', 'stroke-dasharray': '2 3' });
+            add('circle', { cx: x(state.now), cy: y(state.bac.current), r: 5, fill: bacColor(state.bac.current), stroke: '#1c1c1e', 'stroke-width': 2 });
             add('text', { x: Math.min(x(state.now) + 4, W - 30), y: T + 10 }, 'jetzt');
         }
         // drink markers
         state.history.forEach((d) => {
-            if (d.ts >= t0) add('circle', { cx: x(d.ts), cy: H - B, r: 3, fill: '#00ff88' });
+            if (d.ts >= t0) add('circle', { cx: x(d.ts), cy: H - B, r: 3, fill: '#30d158' });
         });
     }
 
@@ -744,50 +688,45 @@ renderGuestCommon($eventId);
         }
         state.history.forEach((d) => {
             const li = el('li');
-            li.appendChild(el('span', { class: 'time' }, Guest.formatTime(d.ts)));
+            // the whole row opens the edit sheet (which can also delete the entry)
+            const row = el('button', { type: 'button', class: 'g-row press', 'aria-label': `${d.drink} um ${Guest.formatTime(d.ts)} – Eintrag ändern` });
+            row.appendChild(el('span', { class: 'time' }, Guest.formatTime(d.ts)));
             if (d.img) {
-                li.appendChild(el('img', { class: 'thumb', src: d.img, alt: '' }));
+                row.appendChild(el('img', { class: 'thumb', src: d.img, alt: '' }));
             } else {
-                li.appendChild(el('span', { class: 'thumb' }, '🍹'));
+                const thumb = el('span', { class: 'thumb' });
+                thumb.appendChild(Guest.icon(Guest.drinkIcon(d.known ? d.volume_ml : null, d.known ? d.abv : null), 20));
+                row.appendChild(thumb);
             }
-            const what = el('span', { class: 'what' }, d.drink + (d.has_photo ? ' 📸' : ''));
+            const main = el('span', { class: 'main' });
+            main.appendChild(el('span', { class: 'title' }, d.drink + (d.has_photo ? ' · Foto' : '')));
             let meta = d.known ? `${d.volume_ml} ml · ${d.abv.toLocaleString('de-DE')} % · ${d.grams.toLocaleString('de-DE')} g` : 'Menge & Alkohol unbekannt';
-            if (d.from) meta += ` · 🎁 von ${d.from}`;
-            what.appendChild(el('small', {}, meta));
-            li.appendChild(what);
-            const actions = el('span', { class: 'actions' });
-            const edit = el('button', { class: 'icon-btn', type: 'button', title: 'Eintrag ändern', 'aria-label': 'Eintrag ändern' });
-            edit.innerHTML = '<i class="fa fa-pen"></i>';
-            edit.addEventListener('click', () => openEdit(d));
-            actions.appendChild(edit);
-            const del = el('button', { class: 'icon-btn danger', type: 'button', title: 'Eintrag löschen', 'aria-label': 'Eintrag löschen' });
-            del.innerHTML = '<i class="fa fa-trash"></i>';
-            del.addEventListener('click', async () => {
-                if (!confirm(`„${d.drink}“ um ${Guest.formatTime(d.ts)} löschen?`)) return;
-                await Guest.api('delete_checkin', { id: d.id }).catch((e) => Guest.toast(e.message, true));
-                load();
-            });
-            actions.appendChild(del);
-            li.appendChild(actions);
+            if (d.from) meta += ` · von ${d.from}`;
+            main.appendChild(el('span', { class: 'sub' }, meta));
+            row.appendChild(main);
+            const chev = el('span', { class: 'chev' });
+            chev.appendChild(Guest.icon('chevron', 14));
+            row.appendChild(chev);
+            row.addEventListener('click', () => openEdit(d));
+            li.appendChild(row);
             list.appendChild(li);
         });
     }
 
     function renderStats() {
         const s = state.stats;
-        const fmt = (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d });
         const tiles = [
-            ['🍺 Getränke', s.count],
-            ['🧪 Reiner Alkohol', fmt(s.grams, 0) + ' g'],
-            ['🥤 Menge', fmt(s.volume_l, 2) + ' l'],
-            ['⏱️ Tempo', s.per_hour !== null ? fmt(s.per_hour) + ' / h' : '–'],
-            ['⌛ Dauer', s.duration_min >= 60 ? Math.floor(s.duration_min / 60) + ' h ' + (s.duration_min % 60) + ' min' : s.duration_min + ' min'],
-            ['❤️ Liebling', s.favorite ? s.favorite.name : '–'],
-            ['🏆 Platz', s.rank ? '#' + s.rank : '–'],
-            ['🤝 Team-Platz', s.team_rank ? '#' + s.team_rank : '–'],
-            ['📸 Fotos', s.photos],
-            ['🎁 Runden', s.rounds_given],
-            ['🍻 Eingeladen', s.received_rounds + '×'],
+            ['Getränke', s.count],
+            ['Reiner Alkohol', de(s.grams, 0) + ' g'],
+            ['Menge', de(s.volume_l, 2) + ' l'],
+            ['Tempo', s.per_hour !== null ? de(s.per_hour) + ' / h' : '–'],
+            ['Dauer', s.duration_min >= 60 ? Math.floor(s.duration_min / 60) + ' h ' + (s.duration_min % 60) + ' min' : s.duration_min + ' min'],
+            ['Liebling', s.favorite ? s.favorite.name : '–'],
+            ['Platz', s.rank ? s.rank + '.' : '–'],
+            ['Team-Platz', s.team_rank ? s.team_rank + '.' : '–'],
+            ['Fotos', s.photos],
+            ['Runden', s.rounds_given],
+            ['Eingeladen', s.received_rounds + '×'],
         ];
         const box = document.getElementById('stats');
         box.replaceChildren();
@@ -803,7 +742,7 @@ renderGuestCommon($eventId);
         const box = document.getElementById('badges');
         box.replaceChildren();
         const earned = state.badges.filter((b) => b.earned).length;
-        document.getElementById('badge-count').textContent = `${earned}/${state.badges.length}`;
+        document.getElementById('badge-count').textContent = `${earned} von ${state.badges.length}`;
         [...state.badges].sort((a, b) => b.earned - a.earned).forEach((b) => {
             const card = el('div', { class: 'badge ' + (b.earned ? 'earned' : 'locked') });
             card.appendChild(el('div', { class: 'icon' }, b.icon));
@@ -813,40 +752,64 @@ renderGuestCommon($eventId);
         });
     }
 
+    // Others' peak values are only sent when the organizer ranks by peak, so only then can guests switch.
+    function renderMetric() {
+        const canPeak = state.rank_by === 'peak';
+        if (!canPeak || metric === null) metric = state.rank_by;
+        const box = document.getElementById('metric');
+        box.replaceChildren();
+        document.getElementById('metric-wrap').classList.toggle('hidden', !canPeak);
+        const options = canPeak ? [['peak', 'Höchster Pegel'], ['grams', 'Reiner Alkohol']] : [];
+        options.forEach(([id, label]) => {
+            const b = el('button', { type: 'button', class: 'g-chip press' + (metric === id ? ' on' : ''), role: 'radio', 'aria-checked': String(metric === id) }, label);
+            if (canPeak) {
+                b.addEventListener('click', () => {
+                    metric = id;
+                    renderBoard();
+                });
+            }
+            box.appendChild(b);
+        });
+        document.getElementById('rank-hint').textContent = boardTab === 'teams'
+            ? (metric === 'peak' ? 'Teams nach Ø höchstem Pegel pro Person' : 'Teams nach Ø reinem Alkohol pro Person') + ' – große Teams haben keinen Vorteil.'
+            : (metric === 'peak' ? 'Höchster geschätzter Pegel des Abends.' : 'Gramm reiner Alkohol aus allen Getränken des Abends.');
+    }
+
     function renderBoard() {
+        renderMetric();
         const box = document.getElementById('board');
         box.replaceChildren();
-        const rows = state.board[boardTab];
+        const byPeak = metric === 'peak';
+        const key = boardTab === 'teams' ? (byPeak ? 'avg_peak' : 'avg_grams') : (byPeak ? 'peak' : 'grams');
+        const rows = [...state.board[boardTab]].sort((a, b) => (b[key] || 0) - (a[key] || 0));
         if (rows.length === 0) {
-            box.appendChild(el('p', { class: 'empty-state' }, boardTab === 'teams' ? 'Noch keine Teams am Start.' : 'Noch keine Daten.'));
+            box.appendChild(el('p', { class: 'empty-state', style: 'margin:0' }, boardTab === 'teams' ? 'Noch keine Teams am Start.' : 'Noch keine Daten.'));
             return;
         }
         rows.forEach((r, i) => {
-            const row = el('div', { class: 'rank-row' + (r.me ? ' me' : '') });
-            row.appendChild(el('span', { class: 'pos' }, ['🥇', '🥈', '🥉'][i] || '#' + (i + 1)));
-            const name = el('span', { class: 'nm' }, r.name);
-            const byPeak = state.rank_by === 'peak';
-            const de = (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d });
-            // Teams are ranked by their members' average.
+            const row = el('div', { class: 'g-row rank-row' + (r.me ? ' me' : '') });
+            row.appendChild(el('span', { class: 'pos' + (i === 0 ? ' first' : '') }, String(i + 1)));
+            const main = el('span', { class: 'main' });
+            main.appendChild(el('span', { class: 'title' }, r.name));
             const detail = boardTab === 'teams'
-                ? `${r.members} Mitglieder · ${de(r.grams, 0)} g gesamt`
-                : (r.team ? `👥 ${r.team} · ` : '') + `${r.drinks} Getränke` + (byPeak ? ` · ${de(r.grams, 0)} g` : '');
-            name.appendChild(el('small', { style: 'display:block' }, detail));
-            row.appendChild(name);
-            let value;
-            if (boardTab === 'teams') {
-                value = byPeak ? 'Ø ' + Guest.formatBac(r.avg_peak) : `Ø ${de(r.avg_grams, 0)} g`;
-            } else {
-                value = byPeak ? Guest.formatBac(r.peak) : `${de(r.grams, 0)} g`;
-            }
-            row.appendChild(el('span', { class: 'pts' }, value));
+                ? `${r.members} ${r.members === 1 ? 'Person' : 'Leute'} · zusammen ${de(r.grams, 0)} g`
+                : (r.team ? `${r.team} · ` : '') + `${r.drinks} ${r.drinks === 1 ? 'Getränk' : 'Getränke'}`;
+            main.appendChild(el('span', { class: 'sub' }, detail));
+            row.appendChild(main);
+            const value = boardTab === 'teams'
+                ? (byPeak ? 'Ø ' + Guest.formatBac(r.avg_peak) : `Ø ${de(r.avg_grams, 0)} g`)
+                : (byPeak ? Guest.formatBac(r.peak) : `${de(r.grams, 0)} g`);
+            row.appendChild(el('span', { class: 'val' }, value));
             box.appendChild(row);
         });
     }
 
-    document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-board]').forEach((b) => b.addEventListener('click', () => {
         boardTab = b.dataset.board;
-        document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('active', x === b));
+        document.querySelectorAll('[data-board]').forEach((x) => {
+            x.classList.toggle('active', x === b);
+            x.setAttribute('aria-selected', String(x === b));
+        });
         renderBoard();
     }));
 
@@ -860,7 +823,10 @@ renderGuestCommon($eventId);
         if (document.activeElement !== nameField) nameField.value = Guest.name() || p.name;
         if (document.activeElement !== weightField) weightField.value = p.weight_kg;
         document.getElementById('p-weight-out').textContent = Math.round(weightField.value) + ' kg';
-        document.querySelectorAll('#p-sex button').forEach((b) => b.classList.toggle('active', b.dataset.sex === p.sex));
+        document.querySelectorAll('#p-sex button').forEach((b) => {
+            b.classList.toggle('active', b.dataset.sex === p.sex);
+            b.setAttribute('aria-pressed', String(b.dataset.sex === p.sex));
+        });
 
         teamField.replaceChildren(el('option', { value: '' }, '– kein Team –'));
         state.teams.forEach((t) => {
@@ -868,7 +834,7 @@ renderGuestCommon($eventId);
             if (t.id === p.team_id) o.selected = true;
             teamField.appendChild(o);
         });
-        teamField.appendChild(el('option', { value: 'new' }, '➕ Neues Team gründen …'));
+        teamField.appendChild(el('option', { value: 'new' }, 'Neues Team gründen …'));
     }
 
     nameField.addEventListener('change', () => {
@@ -915,8 +881,8 @@ renderGuestCommon($eventId);
         Guest.toast('Team „' + name + '“ gegründet! 🤝');
     }
 
-    // --- Edit a check-in ---
-    const edit = { id: null, drink: document.getElementById('e-drink'), ml: document.getElementById('e-ml'), abv: document.getElementById('e-abv') };
+    // --- Edit or delete a check-in ---
+    const edit = { entry: null, drink: document.getElementById('e-drink'), ml: document.getElementById('e-ml'), abv: document.getElementById('e-abv') };
 
     function updateEditLabels() {
         const ml = Number(edit.ml.value);
@@ -925,7 +891,7 @@ renderGuestCommon($eventId);
     }
 
     function openEdit(d) {
-        edit.id = d.id;
+        edit.entry = d;
         edit.drink.replaceChildren();
         const menu = state.menu.some((m) => m.id === d.drink_id) ? state.menu : [{ id: d.drink_id, name: d.drink }, ...state.menu];
         menu.forEach((m) => {
@@ -934,15 +900,17 @@ renderGuestCommon($eventId);
             edit.drink.appendChild(o);
         });
         document.getElementById('e-time').value = Guest.formatTime(d.ts);
-        document.getElementById('e-from').textContent = d.from ? `🎁 von ${d.from}` : '';
+        document.getElementById('e-from').textContent = d.from ? `Runde von ${d.from}` : '';
         edit.ml.value = d.known ? d.volume_ml : 500;
         edit.abv.value = d.known ? d.abv : 5;
         updateEditLabels();
-        document.getElementById('edit-sheet').classList.remove('hidden');
+        editSheet.open();
     }
 
+    const editSheet = Guest.sheet(document.getElementById('edit-sheet'));
+
     function closeEdit() {
-        document.getElementById('edit-sheet').classList.add('hidden');
+        editSheet.close();
     }
 
     async function saveEdit() {
@@ -950,11 +918,12 @@ renderGuestCommon($eventId);
         btn.disabled = true;
         try {
             state = await Guest.api('update_checkin', {
-                id: edit.id, drink_id: edit.drink.value, volume_ml: edit.ml.value, abv: edit.abv.value,
+                id: edit.entry.id, drink_id: edit.drink.value, volume_ml: edit.ml.value, abv: edit.abv.value,
                 time: document.getElementById('e-time').value
             });
             closeEdit();
             render();
+            Guest.haptic();
             Guest.toast('Gespeichert ✅');
         } catch (e) {
             Guest.toast(e.message, true);
@@ -963,8 +932,19 @@ renderGuestCommon($eventId);
         }
     }
 
+    async function deleteEntry() {
+        const d = edit.entry;
+        if (!confirm(`„${d.drink}“ um ${Guest.formatTime(d.ts)} löschen?`)) return;
+        try {
+            await Guest.api('delete_checkin', { id: d.id });
+            closeEdit();
+            load();
+        } catch (e) {
+            Guest.toast(e.message, true);
+        }
+    }
+
     edit.ml.addEventListener('input', updateEditLabels);
-    edit.abv.addEventListener('input', updateEditLabels);
     // switching the drink suggests its default amount and alcohol
     edit.drink.addEventListener('change', () => {
         const m = state.menu.find((x) => x.id === Number(edit.drink.value));
@@ -972,8 +952,9 @@ renderGuestCommon($eventId);
         if (m && m.abv !== null) edit.abv.value = m.abv;
         updateEditLabels();
     });
-    document.querySelectorAll('#edit-sheet .step-btn').forEach((b) => b.addEventListener('click', () => {
-        edit.abv.value = (Math.round((Number(edit.abv.value) + Number(b.dataset.step)) * 10) / 10).toFixed(1);
+    document.querySelectorAll('#edit-sheet .step-btn').forEach((b) => Guest.holdRepeat(b, () => {
+        const next = Math.round((Number(edit.abv.value) + Number(b.dataset.step)) * 10) / 10;
+        edit.abv.value = Math.min(80, Math.max(0, next)).toFixed(1);
         updateEditLabels();
     }));
 
@@ -981,7 +962,7 @@ renderGuestCommon($eventId);
     load();
     // keep the curve moving while the page is open
     setInterval(() => {
-        if (!document.hidden && document.activeElement?.tagName !== 'INPUT' && document.getElementById('edit-sheet').classList.contains('hidden')) load();
+        if (!document.hidden && document.activeElement?.tagName !== 'INPUT' && !editSheet.isOpen()) load();
     }, 60000);
 </script>
 </body>

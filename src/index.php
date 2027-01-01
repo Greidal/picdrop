@@ -76,272 +76,145 @@ $pageTitle = $eventName;
 require __DIR__ . '/lib/header.php';
 ?>
 
+<?php
+require_once __DIR__ . '/lib/guest_nav.php';
+renderGuestCommon($eventId);
+?>
+
 <style>
-    .drink-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
+    .g-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         gap: 12px;
-        max-width: 420px;
-        width: 100%;
-        margin: 20px auto;
+        min-height: 36px;
     }
 
-    .drink-card {
-        background: #1a1a1a;
-        border: 2px solid #333;
-        border-radius: 15px;
-        height: 120px;
-        position: relative;
-        overflow: hidden;
+    .name-pill {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 60%;
+        height: 36px;
+        padding: 0 12px 0 4px;
+        border: 0;
+        border-radius: 18px;
+        background: var(--card-bg);
+        color: #fff;
+        font-size: 0.9375rem;
+        font-weight: 500;
         cursor: pointer;
-        transition: 0.2s;
-        padding: 0;
-        color: inherit;
-        font: inherit;
-        width: 100%;
     }
 
-    .drink-card:active {
-        transform: scale(0.97);
-    }
-
-    .drink-img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        filter: brightness(0.75);
-    }
-
-    .drink-emoji {
-        font-size: 3rem;
+    .name-pill .avatar {
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0;
+        border-radius: 14px;
+        background: var(--primary);
         display: flex;
         align-items: center;
         justify-content: center;
-        height: 80%;
+        font-size: 0.8125rem;
+        font-weight: 700;
     }
 
-    .drink-name {
-        position: absolute;
-        bottom: 0;
-        width: 100%;
-        background: rgba(0, 0, 0, 0.72);
-        text-align: center;
-        padding: 5px 0;
-        font-weight: bold;
-        font-size: 0.9rem;
-        line-height: 1.2;
+    .name-pill .txt {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
-    .drink-name small {
-        display: block;
-        font-weight: normal;
-        font-size: 0.72rem;
-        color: #aaa;
-    }
-
-    /* Check-in sheet */
-    .sheet-backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.7);
-        z-index: 1500;
+    .name-card {
+        margin-top: 12px;
         display: flex;
-        align-items: flex-end;
-        justify-content: center;
-        backdrop-filter: blur(4px);
-    }
-
-    .sheet {
-        background: #1a1a1a;
-        width: 100%;
-        max-width: 520px;
-        max-height: 92vh;
-        overflow-y: auto;
-        border-radius: 20px 20px 0 0;
-        border: 1px solid #333;
-        border-bottom: none;
-        padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
-        box-sizing: border-box;
-        text-align: left;
-        animation: sheetUp 0.22s ease-out;
-    }
-
-    @keyframes sheetUp {
-        from {
-            transform: translateY(40px);
-            opacity: 0;
-        }
-    }
-
-    .sheet-grip {
-        width: 40px;
-        height: 4px;
-        background: #444;
-        border-radius: 2px;
-        margin: 0 auto 12px;
-    }
-
-    .sheet h2 {
-        margin: 0 0 4px;
-        font-weight: 600;
-    }
-
-    .sheet-label {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        margin: 16px 0 6px;
-        font-size: 0.9rem;
-        color: #aaa;
-    }
-
-    .sheet-label output {
-        color: white;
-        font-weight: bold;
-        font-size: 1.05rem;
-    }
-
-    .containers {
-        display: flex;
-        gap: 6px;
-        overflow-x: auto;
-        padding-bottom: 4px;
-        scrollbar-width: none;
-    }
-
-    .containers button {
-        flex-shrink: 0;
-        background: #222;
-        border: 1px solid #3a3a3a;
-        color: #ddd;
-        border-radius: 12px;
-        padding: 6px 10px;
-        font-size: 0.8rem;
-        cursor: pointer;
-        line-height: 1.25;
-    }
-
-    .containers button b {
-        display: block;
-        font-size: 0.95rem;
-    }
-
-    .containers button.active {
-        border-color: var(--primary);
-        background: rgba(255, 0, 85, 0.15);
-    }
-
-    .people-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-    }
-
-    .people-chips button {
-        background: #222;
-        border: 1px solid #3a3a3a;
-        color: #ddd;
-        border-radius: 20px;
-        padding: 7px 12px;
-        font-size: 0.88rem;
-        cursor: pointer;
-    }
-
-    .people-chips button.selected {
-        border-color: var(--success);
-        background: rgba(0, 255, 136, 0.12);
-        color: white;
-    }
-
-    .people-chips button.selected::before {
-        content: "✓ ";
-        color: var(--success);
-    }
-
-    /* The photo is the default; checking in without one is the small way out on the side. */
-    .sheet-actions {
-        display: flex;
-        align-items: stretch;
+        flex-direction: column;
         gap: 8px;
+    }
+
+    .view {
+        margin-top: 8px;
+    }
+
+    .actions {
         margin-top: 22px;
     }
 
-    .sheet-actions .btn-primary {
-        flex: 1;
-        max-width: none;
-        margin: 0;
-        font-size: 1.05rem;
-        padding: 15px 10px;
-        box-sizing: border-box;
+    #status-card {
+        display: block;
     }
 
-    .skip-photo {
-        flex-shrink: 0;
-        background: none;
-        border: 1px solid #3a3a3a;
+    #status-card.hidden {
+        display: none;
+    }
+
+    .status-card .badge-icon {
+        width: 40px;
+        height: 40px;
         border-radius: 12px;
-        color: #aaa;
-        font-size: 0.78rem;
-        line-height: 1.2;
-        padding: 6px 10px;
+        background: rgba(48, 209, 88, 0.16);
+        color: var(--success);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .reactions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+    }
+
+    .quick-btn {
+        height: 56px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--g-fill);
+        font-size: 1.625rem;
         cursor: pointer;
     }
 
-    .abv-row {
+    #emoji-form {
         display: flex;
-        align-items: center;
         gap: 8px;
+        margin-top: 10px;
     }
 
-    .abv-row input {
+    #emoji-form .g-field {
         flex: 1;
-        margin: 0;
+        text-align: center;
+        font-size: 1.25rem;
     }
 
-    .step-btn {
-        width: 38px;
-        height: 38px;
+    .send-btn {
+        width: 64px;
         flex-shrink: 0;
-        border-radius: 50%;
-        border: 1px solid #3a3a3a;
-        background: #222;
-        color: white;
-        font-size: 1.1rem;
+        border: 0;
+        border-radius: 10px;
+        background: var(--primary);
+        color: #fff;
+        font-size: 0.9375rem;
+        font-weight: 600;
         cursor: pointer;
     }
 
-    .grams-hint {
-        font-size: 0.8rem;
-        color: #888;
-        margin-top: 6px;
-    }
-
-    .drink-links {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 12px;
-        margin: 40px auto 0;
-        /* stay clear of the fixed emoji bar */
-        padding-bottom: 90px;
-    }
-
-    .drink-links .btn {
-        width: 100%;
-        max-width: 300px;
-        box-sizing: border-box;
+    #reaction-sent {
+        color: var(--success);
+        font-size: 0.8125rem;
+        font-weight: 600;
     }
 
     #upload-box {
-        max-width: 300px;
-        margin: 15px auto 0;
+        margin-top: 14px;
     }
 
     .upload-progress {
-        height: 8px;
-        background: #222;
-        border-radius: 4px;
+        height: 6px;
+        background: var(--g-fill);
+        border-radius: 3px;
         overflow: hidden;
+        margin-top: 8px;
     }
 
     #upload-bar {
@@ -352,243 +225,313 @@ require __DIR__ . '/lib/header.php';
     }
 
     #upload-errors {
-        text-align: left;
-        color: #ff8888;
-        font-size: 0.85rem;
+        color: #ff8a80;
+        font-size: 0.875rem;
         padding-left: 20px;
     }
 
-    .uploading label.btn {
+    .uploading .upload-label {
         pointer-events: none;
         opacity: 0.5;
     }
 
-    #emoji-bar {
-        position: fixed;
-        bottom: 20px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: rgba(20, 20, 20, 0.95);
-        padding: 8px 15px;
-        border-radius: 50px;
+    .drink-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 18px;
+    }
+
+    .drink-card {
+        position: relative;
+        height: 104px;
+        padding: 14px;
+        box-sizing: border-box;
+        overflow: hidden;
+        border: 0;
+        border-radius: 18px;
+        background: var(--card-bg);
+        color: #fff;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: flex-start;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .drink-card .g-icon {
+        color: var(--g-tint);
+    }
+
+    .drink-card img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        filter: brightness(0.55);
+    }
+
+    .drink-card .label {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        margin-top: auto;
+    }
+
+    .drink-card .label b {
+        font-size: 1.0625rem;
+        font-weight: 600;
+    }
+
+    .drink-card .label small {
+        font-size: 0.8125rem;
+        color: var(--g-label2);
+    }
+
+    .drink-card img + .label small {
+        color: rgba(255, 255, 255, 0.8);
+    }
+
+    .containers {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .containers button {
+        min-height: 52px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--g-fill);
+        color: #fff;
+        font-size: 0.75rem;
+        line-height: 1.2;
+        cursor: pointer;
+    }
+
+    .containers button b {
+        display: block;
+        font-size: 1rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .containers button.active {
+        background: #fff;
+        color: #000;
+    }
+
+    .sheet-actions {
         display: flex;
         gap: 10px;
-        align-items: center;
-        z-index: 1000;
-        border: 1px solid #444;
-        box-shadow: 0 5px 20px rgba(0, 0, 0, 0.6);
-        backdrop-filter: blur(10px);
+        align-items: stretch;
     }
 
-    .quick-btn {
-        background: transparent;
-        border: none;
-        font-size: 1.5rem;
+    .sheet-actions .g-btn-primary {
+        flex: 1;
+    }
+
+    /* The photo is the default; checking in without one is the small way out on the side. */
+    .skip-photo {
+        width: 68px;
+        flex-shrink: 0;
+        border: 0;
+        border-radius: 16px;
+        background: var(--g-fill);
+        color: rgba(235, 235, 245, 0.8);
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.2;
         cursor: pointer;
-        padding: 0 5px;
-        transition: transform 0.1s;
-    }
-
-    .quick-btn:active {
-        transform: scale(1.3);
-    }
-
-    #emoji-form {
-        display: flex;
-        gap: 5px;
-        padding-left: 10px;
-        border-left: 1px solid #444;
-    }
-
-    #emoji-input {
-        background: #333;
-        border: 1px solid #555;
-        color: white;
-        border-radius: 20px;
-        width: 80px;
-        padding: 5px 10px;
-        font-size: 1.2rem;
-        text-align: center;
-        margin: 0;
-    }
-
-    #emoji-input:focus {
-        border-color: #ff0055;
-        outline: none;
-    }
-
-    .send-btn {
-        background: #ff0055;
-        border: none;
-        border-radius: 50%;
-        width: 35px;
-        height: 35px;
-        color: white;
-        font-size: 1rem;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
     }
 </style>
 
-<?php
-require_once __DIR__ . '/lib/guest_nav.php';
-renderGuestCommon($eventId);
-?>
-
-<div class="container text-center">
+<div class="container">
     <?php echo renderMessage($msg, $msgClass); ?>
 
-    <input type="text" id="uploader-name" placeholder="Dein Name (optional)"
-        value="<?php echo e($prefilledName); ?>"
-        style="text-align:center; font-size:1.2rem; max-width: 300px; border: 2px solid #333;">
-    <?php if ($showPegel): ?>
-        <div id="link-area">
-            <button type="button" class="btn-link" id="link-open" style="background:none; border:0; color:#aaa; text-decoration:underline; cursor:pointer; padding:6px;">Schon dabei? Mit Code weitermachen</button>
-            <form id="link-form" class="hidden" style="display:flex; gap:8px; max-width:300px; margin:6px auto 0;">
-                <input type="text" id="link-code" placeholder="Code, z. B. ABCD-EFGH" aria-label="Code vom anderen Gerät"
+    <div class="g-topbar">
+        <span class="g-eyebrow" id="eyebrow">Live auf der Leinwand</span>
+        <button type="button" class="name-pill press hidden" id="name-pill" aria-label="Namen ändern">
+            <span class="avatar" id="name-initial" aria-hidden="true"></span><span class="txt" id="name-pill-text"></span>
+        </button>
+    </div>
+
+    <div class="g-card name-card hidden" id="name-card">
+        <label for="uploader-name" class="g-section-label" id="name-label">Dein Name</label>
+        <input type="text" id="uploader-name" class="g-field" placeholder="Dein Name (optional)" maxlength="100" autocomplete="name"
+            value="<?php echo e($prefilledName); ?>">
+        <?php if ($showPegel): ?>
+            <button type="button" class="g-btn-text" id="link-open" style="align-self:flex-start; font-size:0.9375rem; padding:4px 0;">Schon dabei? Mit Code weitermachen</button>
+            <form id="link-form" class="hidden" style="display:flex; gap:8px;">
+                <input type="text" id="link-code" class="g-field" placeholder="Code, z. B. ABCD-EFGH" aria-label="Code vom anderen Gerät"
                     autocomplete="one-time-code" autocapitalize="characters" maxlength="12" style="flex:1; text-transform:uppercase;">
-                <button type="submit" class="btn btn-primary btn-inline">Weiter</button>
+                <button type="submit" class="send-btn press" style="width:auto; padding:0 14px;">Weiter</button>
             </form>
-            <p class="hidden" id="link-help" style="color:#888; font-size:0.85rem; max-width:300px; margin:6px auto 0;">Den Code findest du auf deinem anderen Gerät unter „Mein Pegel“. Danach zählst du hier als dieselbe Person.</p>
+            <p class="g-foot hidden" id="link-help" style="margin:0;">Den Code findest du auf deinem anderen Gerät unter „Pegel“ → „Für die Berechnung“. Danach zählst du hier als dieselbe Person.</p>
+        <?php endif; ?>
+    </div>
+
+    <div id="view-main" class="view">
+        <h1 class="g-title"><?php echo e($eventName); ?></h1>
+        <p class="g-lead">Deine Fotos erscheinen sofort auf der Leinwand.</p>
+
+        <div class="g-stack actions">
+            <form method="post" enctype="multipart/form-data" id="form-cam">
+                <input type="hidden" name="uploader" class="hidden-uploader">
+                <input type="hidden" name="device_uuid" class="hidden-device-id">
+                <label for="inp-cam" class="g-btn g-btn-primary press upload-label"><?php echo guestIcon('camera', 22); ?><span>Foto aufnehmen</span></label>
+                <input id="inp-cam" type="file" name="image" accept="image/*" capture="environment" class="hidden"
+                    onchange="submitForm('form-cam', this)">
+            </form>
+
+            <form method="post" enctype="multipart/form-data" id="form-gal">
+                <input type="hidden" name="uploader" class="hidden-uploader">
+                <input type="hidden" name="device_uuid" class="hidden-device-id">
+                <label for="inp-gal" class="g-btn g-btn-tinted press upload-label"><?php echo guestIcon('photos', 20); ?>Aus Mediathek wählen</label>
+                <input id="inp-gal" type="file" name="image" accept="image/*" multiple class="hidden"
+                    onchange="uploadPhotos(this)">
+            </form>
+            <p class="g-foot" style="text-align:center; margin:0;">Du kannst mehrere Fotos auf einmal auswählen.</p>
         </div>
-    <?php endif; ?>
 
-    <div id="view-main">
-        <h1><?php echo e($eventName); ?></h1>
-        <p style="color:#888;">Das Bild landet direkt auf der Leinwand.</p>
-
-        <form method="post" enctype="multipart/form-data" id="form-cam">
-            <input type="hidden" name="uploader" class="hidden-uploader">
-            <input type="hidden" name="device_uuid" class="hidden-device-id">
-
-            <label for="inp-cam" class="btn btn-primary">Kamera öffnen 📸</label>
-            <input id="inp-cam" type="file" name="image" accept="image/*" capture="environment" class="hidden"
-                onchange="submitForm('form-cam', this)">
-        </form>
-
-        <form method="post" enctype="multipart/form-data" id="form-gal">
-            <input type="hidden" name="uploader" class="hidden-uploader">
-            <input type="hidden" name="device_uuid" class="hidden-device-id">
-
-            <label for="inp-gal" class="btn btn-secondary"
-                style="margin-top:15px; display:block; margin-left:auto; margin-right:auto; max-width:300px;">Aus
-                Galerie wählen 🖼️</label>
-            <input id="inp-gal" type="file" name="image" accept="image/*" multiple class="hidden"
-                onchange="uploadPhotos(this)">
-            <p style="color:#666; font-size:0.85rem; margin-top:8px;">Du kannst auch mehrere Fotos auf einmal auswählen.</p>
-        </form>
-
-        <div id="upload-box" class="hidden" aria-live="polite">
+        <div id="upload-box" class="g-card hidden" aria-live="polite">
             <div id="upload-status" class="msg"></div>
             <div class="upload-progress"><div id="upload-bar"></div></div>
             <ul id="upload-errors"></ul>
-            <button type="button" id="upload-retry" class="btn btn-secondary btn-small hidden" onclick="retryFailed()">🔁 Fehlgeschlagene erneut hochladen</button>
+            <button type="button" id="upload-retry" class="g-btn g-btn-tinted hidden" onclick="retryFailed()">Fehlgeschlagene erneut hochladen</button>
         </div>
 
-        <?php if ($showBar): ?>
-            <div class="drink-links">
-                <a href="#drink" class="btn btn-secondary">🍺 Getränk einchecken</a>
-                <?php if ($showPegel): ?>
-                    <a href="pegel.php?event=<?php echo e(urlencode($eventId)); ?>" class="btn btn-secondary">📈 Mein Pegel</a>
-                <?php endif; ?>
-            </div>
+        <?php if ($showPegel): ?>
+            <a href="pegel.php?event=<?php echo e(urlencode($eventId)); ?>#pegel" class="g-list g-section press hidden" id="status-card">
+                <span class="g-row status-card">
+                    <span class="badge-icon"><?php echo guestIcon('gauge', 22); ?></span>
+                    <span class="main"><span class="title" id="status-title"></span><span class="sub" id="status-sub"></span></span>
+                    <span class="chev"><?php echo guestIcon('chevron', 14); ?></span>
+                </span>
+            </a>
         <?php endif; ?>
 
+        <div class="g-card g-section">
+            <div class="g-label-row" style="margin:0">
+                <span style="font-size:1.0625rem; font-weight:600;">Reaktion schicken</span>
+                <span id="reaction-sent" class="hidden">Ist auf der Leinwand</span>
+            </div>
+            <div class="reactions">
+                <button type="button" class="quick-btn press" onclick="sendReaction('❤️')">❤️</button>
+                <button type="button" class="quick-btn press" onclick="sendReaction('🔥')">🔥</button>
+                <button type="button" class="quick-btn press" onclick="sendReaction('🍻')">🍻</button>
+            </div>
+            <form id="emoji-form" onsubmit="handleCustomEmoji(event)">
+                <input type="text" id="emoji-input" class="g-field" placeholder="Eigenes Emoji" aria-label="Eigenes Emoji" maxlength="5" autocomplete="off">
+                <button type="submit" class="send-btn press">Senden</button>
+            </form>
+        </div>
     </div>
 
     <?php if ($showBar): ?>
-        <div id="view-bar" class="hidden">
-            <h1>Was trinkst du?</h1>
-            <p style="color:#888; font-size:0.9rem;">Antippen, Menge wählen, einchecken – auch für deine Runde.</p>
+        <div id="view-bar" class="view hidden">
+            <h1 class="g-title">Was trinkst du?</h1>
+            <p class="g-lead">Antippen, Menge wählen, einchecken – auch für deine Runde.</p>
 
             <?php if ($drinks): ?>
                 <div class="drink-grid">
                     <?php foreach ($drinks as $d): ?>
-                        <button type="button" class="drink-card" aria-label="<?php echo e($d['name']); ?> einchecken" data-id="<?php echo (int) $d['id']; ?>" data-name="<?php echo e($d['name']); ?>"
-                            data-ml="<?php echo (int) ($d['volume_ml'] ?? 500); ?>" data-abv="<?php echo e((float) ($d['abv'] ?? 5)); ?>" onclick="openCheckin(this.dataset)">
+                        <?php
+                        $ml = $d['volume_ml'] !== null ? (int) $d['volume_ml'] : null;
+                        $abv = $d['abv'] !== null ? (float) $d['abv'] : null;
+                        ?>
+                        <button type="button" class="drink-card press" aria-label="<?php echo e($d['name']); ?> einchecken" data-id="<?php echo (int) $d['id']; ?>" data-name="<?php echo e($d['name']); ?>"
+                            data-ml="<?php echo $ml ?? 500; ?>" data-abv="<?php echo e($abv ?? 5); ?>" onclick="openCheckin(this.dataset)">
                             <?php if ($d['image_path']): ?>
-                                <img src="<?php echo e($d['image_path']); ?>" class="drink-img" alt="">
+                                <img src="<?php echo e($d['image_path']); ?>" alt="">
                             <?php else: ?>
-                                <div class="drink-emoji">🍹</div>
+                                <?php echo guestIcon(drinkIconName($ml, $abv), 26); ?>
                             <?php endif; ?>
-                            <div class="drink-name"><?php echo e($d['name']); ?>
-                                <?php if ($d['volume_ml'] !== null && $d['abv'] !== null): ?>
-                                    <small><?php echo (int) $d['volume_ml']; ?> ml · <?php echo e(str_replace('.', ',', (string) (float) $d['abv'])); ?> %</small>
+                            <span class="label"><b><?php echo e($d['name']); ?></b>
+                                <?php if ($ml !== null && $abv !== null): ?>
+                                    <small><?php echo $ml; ?> ml · <?php echo e(str_replace('.', ',', (string) $abv)); ?> %</small>
                                 <?php endif; ?>
-                            </div>
+                            </span>
                         </button>
                     <?php endforeach; ?>
                 </div>
-                <?php if ($showPegel): ?>
-                    <a href="pegel.php?event=<?php echo e(urlencode($eventId)); ?>" class="btn btn-secondary btn-small" style="margin-top:6px;">📈 Mein Pegel</a>
-                <?php endif; ?>
             <?php else: ?>
-                <p>Für dieses Event wurde noch keine Getränkekarte angelegt.</p>
+                <p class="g-lead">Für dieses Event wurde noch keine Getränkekarte angelegt.</p>
             <?php endif; ?>
-            <div style="margin-top: 24px;">
-                <a href="#foto" class="btn btn-secondary btn-small">🔙 Zurück</a>
-            </div>
         </div>
 
-        <div id="checkin-sheet" class="sheet-backdrop hidden" onclick="if (event.target === this) closeCheckin()">
-            <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ci-title">
-                <div class="sheet-grip"></div>
-                <h2 id="ci-title">Getränk</h2>
-                <div class="grams-hint" id="ci-grams"></div>
-
-                <div class="sheet-label">Gefäß</div>
-                <div class="containers" id="ci-containers">
-                    <?php foreach (DRINK_CONTAINERS as [$label, $ml]): ?>
-                        <button type="button" data-ml="<?php echo (int) $ml; ?>"><b><?php echo e($ml >= 1000 ? str_replace('.', ',', (string) ($ml / 1000)) . ' l' : $ml . ' ml'); ?></b><?php echo e($label); ?></button>
-                    <?php endforeach; ?>
+        <div id="checkin-sheet" class="g-sheet-backdrop hidden">
+            <div class="g-sheet" role="dialog" aria-modal="true" aria-labelledby="ci-title">
+                <div class="g-sheet-drag">
+                <div class="g-grip"></div>
+                <div class="g-sheet-head">
+                    <div>
+                        <h2 id="ci-title">Getränk</h2>
+                        <div class="g-foot" id="ci-grams" style="font-size:0.9375rem; margin-top:2px;"></div>
+                    </div>
+                    <button type="button" class="g-close press" aria-label="Schließen" onclick="closeCheckin()"><?php echo guestIcon('close', 14); ?></button>
+                </div>
                 </div>
 
-                <label class="sheet-label" for="ci-ml">Menge <output id="ci-ml-out"></output></label>
-                <input type="range" id="ci-ml" min="10" max="1500" step="10">
+                <div>
+                    <div class="g-label-row">
+                        <label class="g-section-label" for="ci-ml">Menge</label>
+                        <output id="ci-ml-out" for="ci-ml"></output>
+                    </div>
+                    <div class="containers" id="ci-containers">
+                        <?php foreach (DRINK_CONTAINERS as [$label, $ml]): ?>
+                            <button type="button" class="press" data-ml="<?php echo (int) $ml; ?>"><b><?php echo e($ml >= 1000 ? str_replace('.', ',', (string) ($ml / 1000)) . ' l' : (string) $ml); ?></b><?php echo e($label); ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                    <input type="range" class="g-range" id="ci-ml" min="10" max="1500" step="10">
+                </div>
 
-                <label class="sheet-label" for="ci-abv">Alkoholgehalt <output id="ci-abv-out"></output></label>
-                <div class="abv-row">
-                    <button type="button" class="step-btn" data-step="-0.1" aria-label="0,1 % weniger">−</button>
-                    <input type="range" id="ci-abv" min="0" max="80" step="0.1">
-                    <button type="button" class="step-btn" data-step="0.1" aria-label="0,1 % mehr">+</button>
+                <div>
+                    <div class="g-label-row">
+                        <span class="g-section-label" id="ci-abv-label">Alkoholgehalt</span>
+                        <span class="g-foot">in 0,1-Schritten</span>
+                    </div>
+                    <div class="g-stepper" role="group" aria-labelledby="ci-abv-label">
+                        <button type="button" class="step-btn press" data-step="-0.1" aria-label="0,1 % weniger"><?php echo guestIcon('minus', 18); ?></button>
+                        <output id="ci-abv-out" aria-live="polite"></output>
+                        <button type="button" class="step-btn press" data-step="0.1" aria-label="0,1 % mehr"><?php echo guestIcon('plus', 18); ?></button>
+                    </div>
+                    <input type="hidden" id="ci-abv">
                 </div>
 
                 <!-- Rounds need "Mein Pegel", where recipients can remove them again. -->
                 <div id="ci-for"<?php echo $showPegel ? '' : ' hidden'; ?>>
-                    <div class="sheet-label">Für wen? <small>mehrere = Runde 🎁</small></div>
-                    <div class="people-chips" id="ci-people">
-                        <button type="button" class="selected" data-self="1">Ich</button>
+                    <div class="g-label-row">
+                        <span class="g-section-label">Für wen?</span>
+                        <span class="g-foot" id="ci-round-hint">Mehrere = Runde</span>
+                    </div>
+                    <div class="g-chips" id="ci-people">
+                        <button type="button" class="g-chip selected" data-self="1">Ich</button>
                     </div>
                 </div>
 
                 <div class="sheet-actions">
-                    <button type="button" class="btn btn-primary" id="ci-photo-btn" onclick="document.getElementById('ci-photo').click()">📸 Foto machen & einchecken</button>
-                    <button type="button" class="skip-photo" id="ci-submit" onclick="submitCheckin()">Ohne<br>Foto</button>
+                    <button type="button" class="g-btn g-btn-primary press" id="ci-photo-btn" onclick="document.getElementById('ci-photo').click()"><?php echo guestIcon('camera', 22); ?>Foto &amp; einchecken</button>
+                    <button type="button" class="skip-photo press" id="ci-submit" onclick="submitCheckin()">Ohne<br>Foto</button>
                 </div>
                 <input type="file" id="ci-photo" accept="image/*" capture="environment" class="hidden" onchange="submitCheckin(this.files[0])">
-                <button type="button" class="btn btn-secondary btn-small" style="margin:16px auto 0; display:block;" onclick="closeCheckin()">Abbrechen</button>
             </div>
         </div>
     <?php endif; ?>
 </div>
 
-<div id="emoji-bar">
-    <button type="button" class="quick-btn" onclick="sendReaction('❤️')">❤️</button>
-    <button type="button" class="quick-btn" onclick="sendReaction('🔥')">🔥</button>
-    <button type="button" class="quick-btn" onclick="sendReaction('🍻')">🍻</button>
-    <form id="emoji-form" onsubmit="handleCustomEmoji(event)">
-        <input type="text" id="emoji-input" placeholder="Emoji..." maxlength="5" autocomplete="off">
-        <button type="submit" class="send-btn">🚀</button>
-    </form>
-</div>
+<?php renderGuestTabs($eventId, $showBar, $showPegel); ?>
 
 <script>
     const deviceId = Guest.deviceId();
     document.querySelectorAll('.hidden-device-id').forEach(el => el.value = deviceId);
 
     const nameInput = document.getElementById('uploader-name');
+    const nameCard = document.getElementById('name-card');
+    const namePill = document.getElementById('name-pill');
     if (nameInput.value.trim() === "") {
         const storedName = localStorage.getItem('party_user');
         if (storedName) nameInput.value = storedName;
@@ -596,30 +539,31 @@ renderGuestCommon($eventId);
         localStorage.setItem('party_user', nameInput.value);
     }
 
+    // With a name the field folds into a small pill at the top; tapping it opens the field again.
+    function showName(editing) {
+        const name = nameInput.value.trim();
+        nameCard.classList.toggle('hidden', !editing && name !== '');
+        namePill.classList.toggle('hidden', name === '' || editing);
+        document.getElementById('name-pill-text').textContent = name;
+        document.getElementById('name-initial').textContent = name.charAt(0).toUpperCase();
+    }
+    showName(false);
+
     nameInput.addEventListener('input', () => {
         localStorage.setItem('party_user', nameInput.value);
-        nameInput.style.borderColor = "#333";
+        nameInput.classList.remove('invalid');
+    });
+    nameInput.addEventListener('change', () => {
+        // Don't fold the field here: 'change' fires when the guest taps something else, and moving the
+        // page under their finger would make that tap miss. It folds on Enter and on the next visit.
+        // The device keeps its person: a new name renames it everywhere (ranking, rounds) right away.
+        if (<?php echo json_encode($showPegel); ?> && nameInput.value.trim() !== '') {
+            Guest.api('profile', { name: nameInput.value.trim() }).catch(() => {});
+        }
     });
 
-    const showPegel = <?php echo json_encode($showPegel); ?>;
-    // The device keeps its person: a new name renames it everywhere (ranking, rounds) right away.
-    nameInput.addEventListener('change', () => {
-        if (showPegel && nameInput.value.trim() !== '') Guest.api('profile', { name: nameInput.value.trim() }).catch(() => {});
-    });
-    nameInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') nameInput.blur();
-    });
-    if (showPegel) {
-        // The server knows this device's name even if this browser forgot it.
-        if (!nameInput.value.trim()) {
-            Guest.api('state').then((s) => {
-                if (!nameInput.value.trim() && s.profile.name) {
-                    nameInput.value = s.profile.name;
-                    Guest.setName(s.profile.name);
-                }
-            }).catch(() => {});
-        }
-        const linkOpen = document.getElementById('link-open');
+    const linkOpen = document.getElementById('link-open');
+    if (linkOpen) {
         linkOpen.addEventListener('click', () => {
             linkOpen.classList.add('hidden');
             document.getElementById('link-form').classList.remove('hidden');
@@ -630,7 +574,6 @@ renderGuestCommon($eventId);
             e.preventDefault();
             try {
                 const res = await Guest.linkDevice(document.getElementById('link-code').value);
-                nameInput.value = res.name || nameInput.value;
                 Guest.toast(res.name ? `Willkommen zurück, ${res.name}!` : 'Verknüpft!');
                 setTimeout(() => location.reload(), 900);
             } catch (err) {
@@ -638,6 +581,17 @@ renderGuestCommon($eventId);
             }
         });
     }
+    nameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            nameInput.blur();
+            showName(false);
+        }
+    });
+    namePill.addEventListener('click', () => {
+        showName(true);
+        nameInput.focus();
+        nameInput.select();
+    });
 
     function submitForm(formId, inputEl) {
         if (inputEl.files.length === 0) return;
@@ -780,8 +734,10 @@ renderGuestCommon($eventId);
         const drink = location.hash === '#drink';
         document.getElementById('view-main').classList.toggle('hidden', drink);
         bar.classList.toggle('hidden', !drink);
-        document.getElementById('emoji-bar').classList.toggle('hidden', drink);
         nameInput.placeholder = drink ? "Dein Name (für Ranking & Pegel nötig)" : "Dein Name (optional)";
+        document.getElementById('eyebrow').textContent = drink ? document.querySelector('#view-main .g-title').textContent : 'Live auf der Leinwand';
+        Guest.setTab(drink ? 'drink' : 'foto');
+        window.scrollTo(0, 0);
     }
     window.addEventListener('hashchange', showView);
     showView();
@@ -807,6 +763,8 @@ renderGuestCommon($eventId);
         const grams = ml * abv / 100 * 0.789;
         document.getElementById('ci-grams').textContent = grams > 0 ? `≈ ${grams.toLocaleString('de-DE', { maximumFractionDigits: 1 })} g reiner Alkohol` : 'alkoholfrei';
         document.querySelectorAll('#ci-containers button').forEach((b) => b.classList.toggle('active', Number(b.dataset.ml) === ml));
+        const count = document.querySelectorAll('#ci-people button.selected').length;
+        document.getElementById('ci-round-hint').textContent = count > 1 ? `Runde für ${count}` : 'Mehrere = Runde';
     }
 
     function openCheckin(drink) {
@@ -816,21 +774,22 @@ renderGuestCommon($eventId);
         ci.ml.value = drink.ml;
         ci.abv.value = drink.abv;
         updateCheckinLabels();
-        document.getElementById('checkin-sheet').classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
+        checkinSheet.open();
         loadGuests();
     }
 
+    const checkinSheet = Guest.sheet(document.getElementById('checkin-sheet'));
+
     function closeCheckin() {
-        document.getElementById('checkin-sheet').classList.add('hidden');
-        document.body.style.overflow = '';
+        checkinSheet.close();
     }
 
     function ensureName() {
         if (nameInput.value.trim() !== '') return true;
         Guest.toast('Wer trinkt? Bitte gib oben deinen Namen ein!', true);
+        showName(true);
+        nameInput.classList.add('invalid');
         nameInput.focus();
-        nameInput.style.borderColor = "#ff0055";
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return false;
     }
@@ -843,6 +802,7 @@ renderGuestCommon($eventId);
             data.guests.forEach((g) => {
                 const b = document.createElement('button');
                 b.type = 'button';
+                b.className = 'g-chip';
                 b.dataset.ref = g.ref;
                 b.textContent = g.name;
                 box.appendChild(b);
@@ -860,13 +820,15 @@ renderGuestCommon($eventId);
             ci.ml.value = b.dataset.ml;
             updateCheckinLabels();
         });
-        document.querySelectorAll('.step-btn').forEach((b) => b.addEventListener('click', () => {
-            ci.abv.value = (Math.round((Number(ci.abv.value) + Number(b.dataset.step)) * 10) / 10).toFixed(1);
+        document.querySelectorAll('.step-btn').forEach((b) => Guest.holdRepeat(b, () => {
+            const next = Math.round((Number(ci.abv.value) + Number(b.dataset.step)) * 10) / 10;
+            ci.abv.value = Math.min(80, Math.max(0, next)).toFixed(1);
             updateCheckinLabels();
         }));
         document.getElementById('ci-people').addEventListener('click', (e) => {
             const b = e.target.closest('button');
             if (b) b.classList.toggle('selected');
+            updateCheckinLabels();
         });
     }
 
@@ -896,6 +858,7 @@ renderGuestCommon($eventId);
                 round
             }, data);
             closeCheckin();
+            Guest.haptic();
             Guest.toast(res.message);
         } catch (e) {
             Guest.toast(e.message, true);
@@ -907,11 +870,10 @@ renderGuestCommon($eventId);
     }
 
     function sendReaction(emoji) {
-        if (event && event.target.classList.contains('quick-btn')) {
-            const btn = event.target;
-            btn.style.transform = "scale(1.5)";
-            setTimeout(() => btn.style.transform = "scale(1)", 150);
-        }
+        const sent = document.getElementById('reaction-sent');
+        sent.classList.remove('hidden');
+        clearTimeout(sendReaction.timer);
+        sendReaction.timer = setTimeout(() => sent.classList.add('hidden'), 1800);
         const formData = new FormData();
         formData.append('emoji', emoji);
         fetch('reaction_api.php?action=send&event=' + encodeURIComponent(<?php echo json_encode($eventId); ?>), {
@@ -919,6 +881,27 @@ renderGuestCommon($eventId);
             body: formData
         });
     }
+
+    // Short status on the start page: current estimate and place, links to "Mein Pegel".
+    async function loadStatus() {
+        const card = document.getElementById('status-card');
+        if (!card) return;
+        try {
+            const s = await Guest.api('state');
+            // the server knows this device's name even if this browser forgot it
+            if (!nameInput.value.trim() && s.profile.name) {
+                nameInput.value = s.profile.name;
+                Guest.setName(s.profile.name);
+                showName(false);
+            }
+            if (!s.stats.count) return;
+            document.getElementById('status-title').textContent = 'Jetzt ' + Guest.formatBac(s.bac.current);
+            const people = s.board.people.length;
+            document.getElementById('status-sub').textContent = `${s.stats.count} ${s.stats.count === 1 ? 'Getränk' : 'Getränke'}` + (s.stats.rank ? ` · Platz ${s.stats.rank} von ${people}` : '');
+            card.classList.remove('hidden');
+        } catch (e) {}
+    }
+    loadStatus();
 
     function handleCustomEmoji(e) {
         e.preventDefault();

@@ -139,7 +139,7 @@ test.describe('event settings', () => {
     await page.locator('#add-drink').getByRole('button').click();
     const drinkId = await page.locator('form.drink-row:not(.add)').getByRole('button', { name: 'Getränk löschen' }).getAttribute('value');
     await page.goto(`/index.php?event=${uuid}`);
-    await expect(page.getByRole('link', { name: '📈 Mein Pegel' })).toBeVisible();
+    await expect(page.locator('.tabbar').getByRole('link', { name: 'Pegel', exact: true })).toBeVisible();
 
     await page.goto(`/manage_event.php?event=${uuid}`);
     await page.getByText('„Mein Pegel“ für Gäste').click();
@@ -147,8 +147,9 @@ test.describe('event settings', () => {
     await expect(page.locator('.msg.success')).toContainText('gespeichert');
 
     await page.goto(`/index.php?event=${uuid}`);
-    await expect(page.getByRole('link', { name: '🍺 Getränk einchecken' })).toBeVisible();
-    await expect(page.getByRole('link', { name: '📈 Mein Pegel' })).toHaveCount(0);
+    await expect(page.locator('.tabbar').getByRole('link', { name: 'Trinken' })).toBeVisible();
+    await expect(page.locator('.tabbar').getByRole('link', { name: 'Pegel', exact: true })).toHaveCount(0);
+    await expect(page.locator('.tabbar').getByRole('link', { name: 'Rangliste' })).toHaveCount(0);
     await page.goto(`/pegel.php?event=${uuid}`);
     await expect(page).toHaveURL(/index\.php/);
 
@@ -166,6 +167,8 @@ test.describe('event settings', () => {
     const round = await request.post(`/drink_api.php?action=checkin&event=${uuid}`, { multipart: { device_uuid: device, name: 'Sepp', drink_id: drinkId!, 'round[]': 'someone' } });
     expect(round.status()).toBe(403);
     await page.goto(`/index.php?event=${uuid}#drink`);
+    // logged in as organizer: the name is prefilled and folded into the pill
+    await page.getByRole('button', { name: 'Namen ändern' }).click();
     await page.locator('#uploader-name').fill('Sepp');
     await page.getByRole('button', { name: 'Helles einchecken' }).click();
     await expect(page.getByText('Für wen?')).toBeHidden();
