@@ -49,7 +49,7 @@ renderGuestCommon($eventId);
 </style>
 
 <div class="container">
-    <h1 style="font-size:1.5rem;">📲 Dein Abend</h1>
+    <h1 class="g-title" style="margin-bottom:14px;">Dein Abend</h1>
     <canvas id="story" width="1080" height="1920" aria-label="Story-Vorschau"></canvas>
     <div class="story-actions">
         <button type="button" class="btn btn-primary" id="btn-share" onclick="share()">📤 Teilen</button>
@@ -58,6 +58,8 @@ renderGuestCommon($eventId);
     <p class="muted" style="font-size:0.85rem;">Auf dem Handy: „Teilen“ → Instagram → Story.<br>Alternativ Bild speichern und in Instagram als Story hochladen.</p>
     <a href="pegel.php?event=<?php echo e(urlencode($eventId)); ?>" class="btn btn-secondary btn-small">🔙 Zurück zu Mein Pegel</a>
 </div>
+
+<?php renderGuestTabs($eventId, true, true); ?>
 
 <script>
     const EVENT_NAME = <?php echo json_encode($eventName); ?>;

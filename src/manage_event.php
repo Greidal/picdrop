@@ -28,7 +28,6 @@ function drinkFormValues(array $post): array
         // Empty = not known yet (drinks from before this field existed).
         'volume' => trim((string) ($post['drink_volume'] ?? '')) === '' ? null : max(1, min(3000, (int) $post['drink_volume'])),
         'abv' => trim((string) ($post['drink_abv'] ?? '')) === '' ? null : max(0.0, min(96.0, (float) str_replace(',', '.', (string) $post['drink_abv']))),
-        'score' => max(0.0, min(999.9, (float) str_replace(',', '.', (string) ($post['drink_score'] ?? 1)))),
     ];
 }
 
@@ -96,6 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $s_capture = isset($_POST['s_capture_time']) ? 1 : 0;
         $s_show_location = isset($_POST['s_show_location']) ? 1 : 0;
         $s_bac = isset($_POST['s_bac']) ? 1 : 0;
+        $s_rank_by = ($_POST['s_rank_by'] ?? '') === 'peak' ? 'peak' : 'grams';
         $location = mb_substr(trim((string) ($_POST['location'] ?? '')), 0, 100);
         $location = $location === '' ? null : $location;
         $s_duration = (int) round(max(2, min(600, (float) str_replace(',', '.', (string) ($_POST['s_duration'] ?? 8)))) * 1000);
@@ -107,9 +107,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $upd = $conn->prepare("UPDATE events SET setting_show_badge=?, setting_show_uploader=?, setting_show_time=?, setting_show_event_name=?,
             setting_show_bar=?, setting_show_pegel=?, setting_merge_by_device=?, setting_strip_location=?, setting_use_capture_time=?, setting_show_location=?,
-            setting_show_bac=?, location=?, setting_slide_duration=? WHERE uuid=?");
-        $upd->bind_param("iiiiiiiiiiisis", $s_badge, $s_uploader, $s_time, $s_evtname, $s_bar, $s_pegel, $s_merge, $s_strip, $s_capture,
-            $s_show_location, $s_bac, $location, $s_duration, $uuid);
+            setting_show_bac=?, setting_rank_by=?, location=?, setting_slide_duration=? WHERE uuid=?");
+        $upd->bind_param("iiiiiiiiiiissis", $s_badge, $s_uploader, $s_time, $s_evtname, $s_bar, $s_pegel, $s_merge, $s_strip, $s_capture,
+            $s_show_location, $s_bac, $s_rank_by, $location, $s_duration, $uuid);
         $upd->execute();
 
         $savedMsg = "Einstellungen gespeichert!";
@@ -211,7 +211,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (isset($_POST['delete_drink_id'])) {
-        // Soft delete: gone from the menu, but check-ins, points and the picture in the history stay.
+        // Soft delete: gone from the menu, but check-ins and the picture in the history stay.
         $did = intval($_POST['delete_drink_id']);
         $del = $conn->prepare("UPDATE drinks SET deleted_at = NOW() WHERE id = ? AND event_uuid = ? AND deleted_at IS NULL");
         $del->bind_param("is", $did, $uuid);
@@ -234,8 +234,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $msg = "Fehler beim Upload des Bildes (erlaubt: JPG, PNG, WebP, GIF).";
             $msgClass = "error";
         } else {
-            $stmt = $conn->prepare("INSERT INTO drinks (event_uuid, name, image_path, score_factor, volume_ml, abv) VALUES (?, ?, ?, ?, ?, ?)");
-            $stmt->bind_param("sssdid", $uuid, $v['name'], $targetFile, $v['score'], $v['volume'], $v['abv']);
+            $stmt = $conn->prepare("INSERT INTO drinks (event_uuid, name, image_path, volume_ml, abv) VALUES (?, ?, ?, ?, ?)");
+            $stmt->bind_param("sssid", $uuid, $v['name'], $targetFile, $v['volume'], $v['abv']);
             $stmt->execute();
 
             setFlashMessage("Getränk hinzugefügt!", "success");
@@ -262,8 +262,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 deleteEventFile($imagePath, $uuid);
                 $imagePath = $newImage;
             }
-            $upd = $conn->prepare("UPDATE drinks SET name = ?, image_path = ?, score_factor = ?, volume_ml = ?, abv = ? WHERE id = ? AND event_uuid = ?");
-            $upd->bind_param("ssdidis", $v['name'], $imagePath, $v['score'], $v['volume'], $v['abv'], $did, $uuid);
+            $upd = $conn->prepare("UPDATE drinks SET name = ?, image_path = ?, volume_ml = ?, abv = ? WHERE id = ? AND event_uuid = ?");
+            $upd->bind_param("ssidis", $v['name'], $imagePath, $v['volume'], $v['abv'], $did, $uuid);
             $upd->execute();
             setFlashMessage("Getränk „{$v['name']}“ gespeichert.", "success");
         }
@@ -492,6 +492,29 @@ function settingToggle(string $name, bool $checked, string $title, string $hint 
         font-size: 0.9rem;
     }
 
+    .rank-by {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 16px;
+    }
+
+    .rank-by label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+    }
+
+    .rank-by input {
+        width: auto;
+        accent-color: var(--primary);
+    }
+
+    .rank-by .setting-hint {
+        flex-basis: 100%;
+    }
+
     .duration-row {
         display: flex;
         align-items: center;
@@ -519,7 +542,7 @@ function settingToggle(string $name, bool $checked, string $title, string $hint 
 
     .drink-row {
         display: grid;
-        grid-template-columns: 52px minmax(120px, 1fr) 96px 86px 86px 84px;
+        grid-template-columns: 52px minmax(120px, 1fr) 96px 86px 84px;
         gap: 8px;
         align-items: center;
         margin: 0;
@@ -741,7 +764,7 @@ function settingToggle(string $name, bool $checked, string $title, string $hint 
             grid-template-columns: 52px 1fr 1fr 1fr;
             grid-template-areas:
                 "img name name actions"
-                "img vol abv score";
+                "img vol abv .";
             background: #151515;
             border-radius: 10px;
             padding: 8px;
@@ -752,7 +775,6 @@ function settingToggle(string $name, bool $checked, string $title, string $hint 
         .drink-row > .c-name { grid-area: name; }
         .drink-row > .c-vol { grid-area: vol; }
         .drink-row > .c-abv { grid-area: abv; }
-        .drink-row > .c-score { grid-area: score; }
         .drink-row > .drink-actions { grid-area: actions; }
 
         .sub-field {
@@ -834,16 +856,22 @@ function settingToggle(string $name, bool $checked, string $title, string $hint 
                 <h3><i class="fa fa-cloud-arrow-up"></i> Bild-Upload</h3>
                 <?php
                 echo settingToggle('s_merge', (bool) $event['setting_merge_by_device'], 'Leaderboard intelligent zusammenfassen',
-                    'An: Alle Uploads eines Geräts zählen zusammen (Schutz gegen Fake-Namen). Aus: Jeder Name zählt separat.');
+                    'An: Alles von einem Gerät und alles unter einem Namen zählt zusammen (z. B. zweites Handy, umbenannt). Aus: Jeder Name zählt separat.');
                 echo settingToggle('s_capture_time', (bool) $event['setting_use_capture_time'], 'Aufnahmezeit der Fotos verwenden',
                     'An: Uhrzeit aus den Foto-Metadaten (z. B. bei später hochgeladenen Fotos). Aus: Zeitpunkt des Uploads.');
                 echo settingToggle('s_strip_location', (bool) $event['setting_strip_location'], 'Standortdaten (GPS) aus Fotos entfernen',
                     'Entfernt GPS-Koordinaten ohne Qualitätsverlust – auch aus bereits hochgeladenen Fotos. HEIC wird nicht unterstützt.');
                 echo settingToggle('s_bar', (bool) $event['setting_show_bar'], 'Getränkemodus aktivieren',
-                    'Gäste checken Getränke ein und sammeln Punkte fürs Leaderboard.');
+                    'Gäste checken Getränke ein; das Leaderboard zählt den reinen Alkohol oder den Pegel.');
                 echo settingToggle('s_pegel', (bool) $event['setting_show_pegel'], '„Mein Pegel“ für Gäste',
                     'Geschätzter Promillewert mit Prognose, Abzeichen, Teams und Story-Bild (nur im Getränkemodus).');
                 ?>
+                <div class="sub-field rank-by">
+                    <span class="setting-title">Ranking nach</span>
+                    <label><input type="radio" name="s_rank_by" value="grams"<?php echo $event['setting_rank_by'] !== 'peak' ? ' checked' : ''; ?>> Reiner Alkohol</label>
+                    <label><input type="radio" name="s_rank_by" value="peak"<?php echo $event['setting_rank_by'] === 'peak' ? ' checked' : ''; ?>> Höchster Pegel</label>
+                    <small class="setting-hint">Teams nach dem Durchschnitt ihrer Mitglieder. Beim Pegel sehen alle Gäste die Höchstwerte im Ranking (braucht „Mein Pegel“).</small>
+                </div>
             </div>
 
             <div class="card">
@@ -881,7 +909,7 @@ function settingToggle(string $name, bool $checked, string $title, string $hint 
         <h3><i class="fa fa-martini-glass-citrus"></i> Getränkekarte</h3>
         <div class="drink-table">
             <div class="drink-row head">
-                <span>Bild</span><span>Name</span><span>Menge</span><span>Alkohol</span><span>Punkte</span><span></span>
+                <span>Bild</span><span>Name</span><span>Menge</span><span>Alkohol</span><span></span>
             </div>
             <?php foreach ($drinks as $d): ?>
                 <form method="post" enctype="multipart/form-data" class="drink-row">
@@ -901,11 +929,10 @@ function settingToggle(string $name, bool $checked, string $title, string $hint 
                     </div>
                     <div class="unit c-vol" data-unit="ml"><input type="number" name="drink_volume" value="<?php echo e($d['volume_ml'] ?? ''); ?>" min="1" max="3000" aria-label="Standardmenge in ml"></div>
                     <div class="unit c-abv" data-unit="%"><input type="number" name="drink_abv" value="<?php echo $d['abv'] !== null ? e((float) $d['abv']) : ''; ?>" min="0" max="96" step="0.1" aria-label="Alkoholgehalt in Vol-%"></div>
-                    <div class="unit c-score" data-unit="×"><input type="number" name="drink_score" value="<?php echo e((float) $d['score_factor']); ?>" min="0" step="0.1" aria-label="Punkte-Faktor"></div>
                     <div class="drink-actions">
                         <button class="icon-btn" name="update_drink_id" value="<?php echo (int) $d['id']; ?>" title="Änderungen übernehmen" aria-label="Änderungen übernehmen"><i class="fa fa-check"></i></button>
                         <button class="icon-btn danger" name="delete_drink_id" value="<?php echo (int) $d['id']; ?>" formnovalidate title="Getränk löschen" aria-label="Getränk löschen"
-                            onclick="return confirm('Getränk von der Karte nehmen? Bisherige Check-ins und Punkte bleiben erhalten.')"><i class="fa fa-trash"></i></button>
+                            onclick="return confirm('Getränk von der Karte nehmen? Bisherige Check-ins bleiben erhalten.')"><i class="fa fa-trash"></i></button>
                     </div>
                 </form>
             <?php endforeach; ?>
@@ -920,7 +947,6 @@ function settingToggle(string $name, bool $checked, string $title, string $hint 
                 <input type="text" class="c-name" name="drink_name" placeholder="Name (z.B. Bier)" maxlength="100" required aria-label="Name des neuen Getränks">
                 <div class="unit c-vol" data-unit="ml"><input type="number" name="drink_volume" value="500" min="1" max="3000" aria-label="Standardmenge in ml"></div>
                 <div class="unit c-abv" data-unit="%"><input type="number" name="drink_abv" value="5" min="0" max="96" step="0.1" aria-label="Alkoholgehalt in Vol-%"></div>
-                <div class="unit c-score" data-unit="×"><input type="number" name="drink_score" value="1" min="0" step="0.1" aria-label="Punkte-Faktor"></div>
                 <div class="drink-actions">
                     <button class="btn btn-primary btn-inline" title="Getränk hinzufügen"><i class="fa fa-plus"></i></button>
                 </div>
@@ -930,11 +956,11 @@ function settingToggle(string $name, bool $checked, string $title, string $hint 
             <small>Vorlage:</small>
             <select id="drink-template" aria-label="Vorlage für neues Getränk">
                 <option value="">– auswählen –</option>
-                <?php foreach (DRINK_TEMPLATES as [$name, $ml, $abv, $score]): ?>
-                    <option data-ml="<?php echo (int) $ml; ?>" data-abv="<?php echo e($abv); ?>" data-score="<?php echo e($score); ?>"><?php echo e($name); ?></option>
+                <?php foreach (DRINK_TEMPLATES as [$name, $ml, $abv]): ?>
+                    <option data-ml="<?php echo (int) $ml; ?>" data-abv="<?php echo e($abv); ?>"><?php echo e($name); ?></option>
                 <?php endforeach; ?>
             </select>
-            <small>Menge & Alkohol sind Standardwerte – Gäste können sie beim Einchecken anpassen. Punkte: 1 = normal, 2 = doppelt.</small>
+            <small>Menge & Alkohol sind Standardwerte – Gäste können sie beim Einchecken anpassen. Das Ranking zählt den reinen Alkohol daraus.</small>
         </div>
 
         <div class="teams-row">
@@ -1085,7 +1111,6 @@ function settingToggle(string $name, bool $checked, string $title, string $hint 
         form.drink_name.value = option.value;
         form.drink_volume.value = option.dataset.ml;
         form.drink_abv.value = option.dataset.abv;
-        form.drink_score.value = option.dataset.score;
         form.drink_name.focus();
         e.target.value = '';
     });

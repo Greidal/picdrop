@@ -93,10 +93,14 @@ require __DIR__ . '/lib/header.php';
         <div class="card">
             <div class="flex-between" style="flex-wrap:wrap; gap:10px;">
                 <h3 style="color:var(--primary); margin:0 0 14px;">Top Trinker</h3>
-                <div class="seg" role="tablist">
+                <div class="seg" role="tablist" id="seg-board">
                     <button type="button" class="active" data-board="users" role="tab">Einzeln</button>
                     <button type="button" data-board="teams" role="tab">Teams</button>
                 </div>
+            </div>
+            <div class="seg hidden" id="seg-rank" role="group" aria-label="Ranking nach">
+                <button type="button" data-rank="grams">🧪 Reiner Alkohol</button>
+                <button type="button" data-rank="peak">📈 Höchster Pegel</button>
             </div>
             <div id="user-list"></div>
         </div>
@@ -124,6 +128,8 @@ require __DIR__ . '/lib/header.php';
 
     let data = { users: [], teams: [], drinks: [] };
     let boardTab = 'users';
+    // null = the event's setting; the buttons override it for this screen
+    let rankBy = null;
 
     const fmt = (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d });
     const avatar = (img, size = 40) => img
@@ -132,7 +138,7 @@ require __DIR__ . '/lib/header.php';
 
     async function updateLeaderboard() {
         try {
-            const response = await fetch(`get_leaderboard_data.php?event=${CONFIG.eventId}`);
+            const response = await fetch(`get_leaderboard_data.php?event=${CONFIG.eventId}` + (rankBy ? `&rank=${rankBy}` : ''));
             if (!response.ok) throw new Error("API response was not ok");
             data = await response.json();
             renderBoard();
@@ -161,6 +167,10 @@ require __DIR__ . '/lib/header.php';
     }
 
     function renderBoard() {
+        const seg = document.getElementById('seg-rank');
+        seg.classList.toggle('hidden', !data.with_bac);
+        seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.rank === data.rank_by));
+        const byPeak = data.rank_by === 'peak';
         const rows = boardTab === 'teams' ? data.teams : data.users;
         if (rows.length === 0) {
             document.getElementById('user-list').innerHTML = `<p style="color:#666; font-style:italic;">${boardTab === 'teams' ? 'Noch keine Teams.' : 'Noch keine Daten.'}</p>`;
@@ -169,11 +179,18 @@ require __DIR__ . '/lib/header.php';
         let html = '';
         rows.forEach((r, index) => {
             const name = boardTab === 'teams' ? r.name : r.uploader_name;
-            const points = boardTab === 'teams' ? r.points : r.count;
+            // Teams are ranked by their members' average, so that's the big number.
+            let value;
+            if (boardTab === 'teams') {
+                value = byPeak ? `Ø ${fmt(r.avg_peak, 2)} ‰` : `Ø ${fmt(r.avg_grams, 0)} g`;
+            } else {
+                value = byPeak ? `${fmt(r.peak, 2)} ‰` : `${fmt(r.grams, 0)} g`;
+            }
             const sub = boardTab === 'teams'
-                ? `${r.members} Mitglieder · Ø ${fmt(r.avg_points)} Pkt` + (r.avg_bac !== null ? ` · Ø ${fmt(r.avg_bac, 2)} ‰` : '')
-                : `${r.drinks} Getränke${r.team ? ' · 👥 ' + escapeHtml(r.team) : ''}`;
-            const bac = boardTab === 'users' && r.bac > 0 ? `<span class="lb-bac">${fmt(r.bac, 2)} ‰</span>` : '';
+                ? `${r.members} Mitglieder · ${fmt(r.grams, 0)} g gesamt` + (r.avg_bac !== null && !byPeak ? ` · jetzt Ø ${fmt(r.avg_bac, 2)} ‰` : '')
+                : `${r.drinks} Getränke${byPeak ? ' · ' + fmt(r.grams, 0) + ' g' : ''}${r.team ? ' · 👥 ' + escapeHtml(r.team) : ''}`
+                    + (data.with_bac && !r.body_set ? ' · <span title="Gewicht/Geschlecht nicht eingestellt – Pegel mit 75 kg, männlich geschätzt">⚠️ Standardprofil</span>' : '');
+            const bac = boardTab === 'users' && r.bac > 0 ? `<span class="lb-bac" title="aktuell">jetzt ${fmt(r.bac, 2)} ‰</span>` : '';
             html += `
                 <div class="lb-row flex-between" onclick="openModal(${index})">
                     <div style="min-width:0;">
@@ -181,16 +198,20 @@ require __DIR__ . '/lib/header.php';
                         <span style="font-size:1.1rem;">${escapeHtml(name)}</span>
                         <small>${sub}</small>
                     </div>
-                    <div>${bac}<span class="lb-pts">${fmt(points)} <small style="font-size:0.8em; display:inline; margin:0; color:#fff;">Pkt</small></span></div>
+                    <div>${bac}<span class="lb-pts">${value}</span></div>
                 </div>`;
         });
         document.getElementById('user-list').innerHTML = html;
     }
 
-    document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('#seg-board button').forEach((b) => b.addEventListener('click', () => {
         boardTab = b.dataset.board;
-        document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('active', x === b));
+        document.querySelectorAll('#seg-board button').forEach((x) => x.classList.toggle('active', x === b));
         renderBoard();
+    }));
+    document.querySelectorAll('#seg-rank button').forEach((b) => b.addEventListener('click', () => {
+        rankBy = b.dataset.rank;
+        updateLeaderboard();
     }));
 
     function openModal(index) {
@@ -204,7 +225,7 @@ require __DIR__ . '/lib/header.php';
                 list.innerHTML += `
                     <div class="flex-between" style="padding:10px; border-bottom:1px solid #333;">
                         <span>${escapeHtml(u.uploader_name)}</span>
-                        <strong style="color:var(--success)">${fmt(u.count)} Pkt</strong>
+                        <strong style="color:var(--success)">${data.rank_by === 'peak' ? fmt(u.peak, 2) + ' ‰' : fmt(u.grams, 0) + ' g'}</strong>
                     </div>`;
             });
             if (members.length === 0) list.innerHTML = "<p class='text-center'>Keine Daten.</p>";
